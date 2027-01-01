@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts workmiddle,home2right 
+& ./media-probe.ps1 
+"script exit: $LASTEXITCODE"
