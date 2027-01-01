@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts mixed 
+& ./islands.ps1 screens
+"script exit: $LASTEXITCODE"
