@@ -6,6 +6,7 @@ $script:bad = 0; $script:good = 0
 function Check([string]$What, [bool]$Ok, $Seen = '') { if ($Ok) { $script:good++; "ok    $What" } else { $script:bad++; "FAIL  $What   [$Seen]" } }
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { "resolution: $_" }
 Start-Sleep -Seconds 2
+New-Item -Force 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' | Out-Null; Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' HideFirstRunExperience 1
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
 "--- installed"
 (New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items() | ForEach-Object { "  $($_.Name) = $($_.Path)" }
@@ -179,6 +180,8 @@ Loom settings 1200; [void](Press-Like 'Show \{ 0: Page\.Spaces' 1200); [void](Pr
 $seen = @()
 foreach ($i in 1..60) { $s = State; $f = $s.seats | Where-Object Focus | Select-Object -First 1; if ($f) { $seen += "w$($f.Space)" }; if (@($s.seats | Where-Object Space -eq 4).Count -ge 3 -and $f.Space -eq 4) { break }; Start-Sleep -Milliseconds 300 }
 Start-Sleep -Seconds 2; Shot '19-brought'
+Get-Process notepad -ErrorAction SilentlyContinue | ForEach-Object { $h = $_.MainWindowHandle; $r = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $r); "  notepad $($_.Id) h=$h '$([Cert]::Title($h))' visible=$([Cert]::IsWindowVisible($h)) iconic=$([Cert]::IsIconic($h)) rect=$($r -join ',')" }
+(State).lines | Where-Object { $_ -match 'notepad|Notepad|^known|^monitor' } | ForEach-Object { "  $_" }
 $there = @(Seats | Where-Object Space -eq 4)
 Check 'all of workspace 4 opens there' ($there.Count -ge 3) "$((Seats | ForEach-Object { "w$($_.Space):$($_.Title)" }) -join ' | ')"
 Check 'and you end there' ((Focused).Space -eq 4 -and (Focused).Shown) "$((Focused).Title) w$((Focused).Space)"
