@@ -117,7 +117,7 @@ function Abuse($prog, $h, [int]$cell = 0, [switch]$late) {
 }
 Add-Type -Namespace Lab -Name F -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);'
 Add-Type -TypeDefinition 'public static class Fg { [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); }'
-function Focus-Win($h) { Down 0x12; Up 0x12; [void][Fg]::SetForegroundWindow([IntPtr]$h); Start-Sleep -Milliseconds 400 }
+function Focus-Win($h) { Down 0xE8; Up 0xE8; [void][Fg]::SetForegroundWindow([IntPtr]$h); Start-Sleep -Milliseconds 400 }
 # P3: closing it leaves no hole and the keyboard goes beside.
 function Shut($prog, $h) {
   $title = [Px]::Get([IntPtr]$h).Title; Focus-Win $h
@@ -179,7 +179,7 @@ function Full($name, $h, [int]$cell = 0, $chord = '{F11}') {
   Keys $chord 2000; Home $name 'back from full screen' $h $cell
 }
 # A dialog opened with keys and closed with Escape.
-function Dialog($name, $procs, $what, $h, $chord, $close = '{ESC}') { $o = $chord; $c = $close; Belongs $name $procs $what $h { Keys $o 300 }.GetNewClosure() { Keys $c 500 }.GetNewClosure() }
+function Dialog($name, $procs, $what, $h, $chord, $close = '{ESC}') { $script:open = $chord; $script:close = $close; Belongs $name $procs $what $h { Keys $script:open 300 } { Keys $script:close 500 } }
 function Bench([scriptblock]$apps) {
   foreach ($pct in 100, 125) {
     Set-Scale $pct
