@@ -3,6 +3,8 @@
 # Takes mouse.ps1, scale.ps1 and lib.ps1 (Add-Monitors) from beside it, as on the bench, or from ../habits.
 #   ./screens.ps1 -Layouts home1,home2left -Bin . -Out ../out
 param([string[]]$Layouts = @('home1','home2left','home2right','home3','work','workmiddle','mixed'), [string]$Bin = '.', [string]$Out = '../out', [string]$Only = '')
+# The machines of GitHub may come with this dialog open.
+Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | Stop-Process -Force
 $ErrorActionPreference = 'Continue'
 $Bin = (Resolve-Path $Bin).Path; New-Item -ItemType Directory -Force $Out | Out-Null; $Out = (Resolve-Path $Out).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
