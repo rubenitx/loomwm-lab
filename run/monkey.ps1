@@ -152,6 +152,9 @@ function Invariants {
     $w = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $w)
     if (-not ($w[0] -lt $screen.Right -and $w[2] -gt $screen.Left -and $w[1] -lt $screen.Bottom -and $w[3] -gt $screen.Top)) { Fail "$($x.Name) is lost: at $($w -join ',') and not on the desk" }
   }
+  # Panels of Windows are nobody's window.
+  $panels = @($s.seats | Where-Object { $_.Title -in 'Task View', 'Task Switching', 'Start', 'Search', 'Notification Center', 'Quick settings', 'Program Manager', 'System tray overflow window.', 'Windows Input Experience', 'Widgets', 'Snap Assist' })
+  if ($panels) { Fail "a panel of Windows on the desk: $(($panels | ForEach-Object { "$($_.Title) $($_.Kind)" }) -join ', ')" }
   $astray = @($s.seats | Where-Object { $_.Shown -and $_.X -lt $screen.Right -and ($_.X + $_.W) -gt 0 -and ([Math]::Abs($_.X - $_.RX) -gt 3 -or [Math]::Abs($_.Y - $_.RY) -gt 3) -and $_.Title -match '^M\d' })
   if ($astray) {
     Fail "not where it says: $($astray | ForEach-Object { "$($_.Title) want $($_.X),$($_.Y) real $($_.RX),$($_.RY)" })"
