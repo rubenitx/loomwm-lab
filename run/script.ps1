@@ -1,2 +1,2 @@
-& ./caps.ps1 
+& ./hung.ps1 
 "script exit: $LASTEXITCODE"
