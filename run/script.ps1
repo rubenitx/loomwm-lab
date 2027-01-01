@@ -1,2 +1,2 @@
-& ./locked.ps1 
+& ./who.ps1 
 "script exit: $LASTEXITCODE"
