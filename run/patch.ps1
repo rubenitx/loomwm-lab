@@ -8,6 +8,7 @@ Add-Type -Namespace Lab -Name D -MemberDefinition @"
 [DllImport("user32.dll")] public static extern System.IntPtr SetParent(System.IntPtr c, System.IntPtr p);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr a, int x, int y, int w, int h2, uint f);
 [DllImport("user32.dll")] public static extern System.IntPtr SetWindowLongPtrW(System.IntPtr h, int i, System.IntPtr v);
+[DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(System.IntPtr h, uint k, byte a, uint f);
 "@
 [void][Lab.D]::SetProcessDpiAwarenessContext([IntPtr]-4)
 $W = 1920; $H = 1080; $w = 420; $h = 130
@@ -17,10 +18,12 @@ $g = [System.Drawing.Graphics]::FromImage($cut); $g.DrawImage($all, (New-Object 
 $f = New-Object System.Windows.Forms.Form; $f.FormBorderStyle = 'None'; $f.ShowInTaskbar = $false; $f.BackgroundImage = $cut; $f.BackgroundImageLayout = 'None'; $f.StartPosition = 'Manual'
 $prog = [Lab.D]::FindWindowW('Progman', [NullString]::Value)
 $view = [Lab.D]::FindWindowExW($prog, [IntPtr]::Zero, 'SHELLDLL_DefView', [NullString]::Value)
-$host_ = if ($view -ne [IntPtr]::Zero) { $view } else { $prog }
+$host_ = $prog
 $null = $f.Handle
 [void][Lab.D]::SetWindowLongPtrW($f.Handle, -16, [IntPtr]0x50000000)
+[void][Lab.D]::SetWindowLongPtrW($f.Handle, -20, [IntPtr]0x080800A0)
 [void][Lab.D]::SetParent($f.Handle, $host_)
+[void][Lab.D]::SetLayeredWindowAttributes($f.Handle, 0, 255, 2)
 [void][Lab.D]::SetWindowPos($f.Handle, [IntPtr]::Zero, $W - $w, $H - $h, $w, $h, 0x50)
 $f.Show(); [void][Lab.D]::SetWindowPos($f.Handle, [IntPtr]::Zero, $W - $w, $H - $h, $w, $h, 0x50)
 "patch on $host_ (progman $prog, view $view)" | Out-File ../out/patch.txt
