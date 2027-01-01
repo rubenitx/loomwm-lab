@@ -1,2 +1,2 @@
-& ./opening.ps1 
+& ./page.ps1 
 "script exit: $LASTEXITCODE"
