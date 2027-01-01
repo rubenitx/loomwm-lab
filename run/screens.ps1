@@ -287,10 +287,11 @@ function Without($plan, $dev) {
   if (-not ($rest | Where-Object Primary)) { $first = $rest[0]; $rest = @($rest | ForEach-Object { M $_.Dev $_.X $_.Y $_.W $_.H $_.Scale -Primary:($_.Dev -eq $first.Dev) -Turn $_.Turn }) }
   $rest
 }
+# Windows leaves no gap between monitors: one to the left that turns keeps touching the next.
 function Changed($plan, $dev, [hashtable]$with) {
   @($plan | ForEach-Object {
     $m = M $_.Dev $_.X $_.Y $_.W $_.H $_.Scale -Primary:$_.Primary -Turn $_.Turn
-    if ($m.Dev -eq $dev) { foreach ($k in $with.Keys) { $m.$k = $with[$k] } }
+    if ($m.Dev -eq $dev) { foreach ($k in $with.Keys) { $m.$k = $with[$k] }; if ($m.X -lt 0 -and $with.ContainsKey('W')) { $m.X += $_.W - $with.W } }
     $m
   })
 }
@@ -365,9 +366,7 @@ function Go-To($name) {
     if ((Monitor-Of-Focus) -eq $name) { return $true }
     Loom monitor-next; Start-Sleep -Milliseconds 600
   }
-  $on = Monitor-Of-Focus
-  if ($on -ne $name) { "  note  [$($script:layout)] cannot reach $name, keyboard on $on`: $(((& "$Bin\loomc.exe" state) -replace 'Kind\.', '' -replace ' real .*?\|', ' |') -join ' // ')" | Out-Host }
-  $on -eq $name
+  (Monitor-Of-Focus) -eq $name
 }
 function Step-Ok($what) { Desk-Ok $what -Ms 3000 }
 
@@ -522,7 +521,7 @@ function Walk-Programs {
     if ($screens.Count -gt 1) {
       [void][Scr]::SetForegroundWindow((Handle $t)); Start-Sleep -Milliseconds 400
       Loom move-to-monitor-next; Start-Sleep -Milliseconds 1200
-      $n = Screen-Of (Row $t).Want; $r = Frame $d
+      $n = Screen-Named (Own $t); $r = Frame $d
       Check "the dialog goes with $t to the next monitor" (Inside $r $n.Bounds 2) "dialog $(Show-Rect $r), owner on $($n.Name) $(Show-Rect $n.Bounds)"
       foreach ($i in 2..$screens.Count) { Loom move-to-monitor-next; Start-Sleep -Milliseconds 900 }
       $r = Frame $d
@@ -716,6 +715,39 @@ function Walk-Ends($plan, $works) {
   Loom quit; Start-Sleep -Seconds 2
 }
 
+# Windows open again where they started and a loomwm that remembers nothing: each walk from the same desk.
+function Reset-Desk {
+  if (Get-Process loomwm -ErrorAction SilentlyContinue) { Loom quit; Start-Sleep -Seconds 2; Get-Process loomwm -ErrorAction SilentlyContinue | Stop-Process -Force }
+  foreach ($p in $script:forms) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+  Start-Sleep -Milliseconds 500
+  Remove-Item "$env:LOCALAPPDATA\loomwm\desk.txt" -ErrorAction SilentlyContinue
+  Open-Windows; Start-Loom
+}
+# A monitor with nothing on it is still one the keyboard goes to, and what opens from it opens there.
+function Walk-Empty {
+  $screens = @(Screens | Sort-Object { $_.Bounds.X }, { $_.Bounds.Y })
+  if ($screens.Count -lt 2) { return }
+  foreach ($i in 1..4) {
+    $f = Focused; if (-not $f) { break }
+    if ((Monitor-Of-Focus) -ne $screens[0].Name) { break }
+    Loom move-to-monitor-next; Start-Sleep -Milliseconds 900
+    if (-not (Go-To $screens[0].Name)) { break }
+  }
+  # Now the keyboard is on a window of another monitor and the first has none.
+  $seen = @()
+  foreach ($i in 1..($screens.Count * 2)) {
+    Loom monitor-next; Start-Sleep -Milliseconds 900
+    Loom search; Start-Sleep -Milliseconds 1000
+    $a = @(Ours-Named 'loomwm search')
+    if ($a.Count -eq 1) { $seen += (Screen-Of $a[0]).Name }
+    Esc; Start-Sleep -Milliseconds 900
+  }
+  $all = @($screens | ForEach-Object Name)
+  $missing = @($all | Where-Object { $seen -notcontains $_ })
+  Check 'monitor-next goes round every monitor, also an empty one' ($missing.Count -eq 0) "the search opened on $($seen -join ' ')"
+  Desk-Ok 'after the empty monitor' -Strips
+}
+
 # ---------------------------------------------------------------- one layout
 function Run-Layout([string]$name) {
   $script:layout = $name; $plan = $Plans[$name]
@@ -730,12 +762,13 @@ function Run-Layout([string]$name) {
   Desk-Ok 'start: every window where it should be' -Strips -Ms 6000
   Pictures 'start'
   if (-not $Only -or $Only -match 'keys') { Walk-Keys; Calm }
-  if (-not $Only -or $Only -match 'drags') { Walk-Drags; Calm }
-  if (-not $Only -or $Only -match 'islands') { Walk-Islands }
-  if (-not $Only -or $Only -match 'programs') { Walk-Programs }
-  if (-not $Only -or $Only -match 'changes') { Walk-Changes $plan -All:($name -in 'home2left', 'work', 'mixed'); Record-A-Change $plan }
+  if (-not $Only -or $Only -match 'drags') { Reset-Desk; Walk-Drags; Calm }
+  if (-not $Only -or $Only -match 'islands') { Reset-Desk; Walk-Islands }
+  if (-not $Only -or $Only -match 'programs') { Reset-Desk; Walk-Programs }
+  if (-not $Only -or $Only -match 'empty') { Reset-Desk; Walk-Empty }
+  if (-not $Only -or $Only -match 'changes') { Reset-Desk; Walk-Changes $plan -All:($name -in 'home2left', 'work', 'mixed'); Record-A-Change $plan }
   Alive 'still the same loomwm at the end of the walk'
-  if (-not $Only -or $Only -match 'ends') { Walk-Ends $plan $works }
+  if (-not $Only -or $Only -match 'ends') { Reset-Desk; Walk-Ends $plan $works }
   Get-Process loomwm -ErrorAction SilentlyContinue | ForEach-Object { Loom quit; Start-Sleep 2 }
   Get-Process loomwm -ErrorAction SilentlyContinue | Stop-Process -Force
   foreach ($p in $script:forms) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
@@ -752,7 +785,8 @@ $script:dev = @{ L = '\\.\DISPLAY1'; A = $found[0]; B = $found[1] }
 "devices: $([Scr]::Devices() -join ' ; ')"
 "L=$($script:dev.L) A=$($script:dev.A) B=$($script:dev.B) primary=$primary"
 New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
-Set-Content "$env:APPDATA\loomwm\settings.toml" "[look]`nappearance = `"dark`""
+# The runner's own terminal is not part of the desk.
+Set-Content "$env:APPDATA\loomwm\settings.toml" "[look]`nappearance = `"dark`"`n[[rule]]`napp = `"WindowsTerminal.exe`"`nignore = true"
 foreach ($name in $Layouts) {
   try { Run-Layout $name } catch { Check "the walk itself" $false "$_ $($_.ScriptStackTrace)" }
 }

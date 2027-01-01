@@ -1,1 +1,1 @@
-& ./screens.ps1 -Layouts work -Bin . -Out ../out -Only keys,drags,islands,programs
+& ./screens.ps1 -Bin . -Out ../out -Layouts work
