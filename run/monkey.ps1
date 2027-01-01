@@ -114,6 +114,8 @@ function Invariants {
   if ((Open-Now) -match 'paused') { Loom pause 400 }
   Tap 0x1B; Start-Sleep -Milliseconds 500; Tap 0x1B; Start-Sleep -Milliseconds 900
   $o = Open-Now
+  # The welcome waits when another program takes the keyboard: a click gives it back.
+  if ($o -match '^welcome') { Click ([int]([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width / 2)) 60; Tap 0x1B; Start-Sleep -Milliseconds 900; $o = Open-Now }
   if ($o -ne 'nothing') { Fail "after two Esc '$o' is open, front=$(Front)"; Loomc quit | Out-Null; Start-Sleep 2; Start-Loom $null; return }
   $f = [Cert]::GetForegroundWindow()
   if ($f -eq $Z) { Start-Sleep 1; $f = [Cert]::GetForegroundWindow() }
