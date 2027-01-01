@@ -17,5 +17,5 @@ Loom welcome; Start-Sleep -Milliseconds 2200; foreach ($i in 1..7) { & $send '{E
 foreach ($c in 'focus-right','focus-right','focus-left','move-right','workspace-next','workspace-previous','move-to-workspace-2','workspace-2','workspace-1','mosaic','mosaic','float','float','width-next','width-previous','fullscreen','fullscreen') { Loom $c; Start-Sleep -Milliseconds 650 }
 Start-Process notepad; Start-Sleep -Milliseconds 2500; Start-Process explorer C:\Windows; Start-Sleep -Milliseconds 2500; Loom close; Start-Sleep -Milliseconds 1200; Loom close; Start-Sleep -Milliseconds 1200
 }
-Start-Sleep -Seconds 62; Loom search; Start-Sleep -Milliseconds 300; & $send 'notepad' 900; & $send '{ESC}' 700
+Loom search; Start-Sleep -Milliseconds 300; & $send 'notepad' 900; & $send '{ESC}' 700
 Loom quit; $p.WaitForExit(6000) | Out-Null; "exit: $($p.ExitCode)"; Get-Content ../out/err.txt | Select-Object -First 200
