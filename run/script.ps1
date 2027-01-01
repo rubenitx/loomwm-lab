@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part shortcuts,keyboard
+& ./controls.ps1 -Part matrix,settings
 "script exit: $LASTEXITCODE"
