@@ -1,4 +1,6 @@
 # What Windows says when a window is maximised with its button, with a double click on its title or by its program.
+# The older PowerShell, which finds the assemblies by itself.
+if ($PSVersionTable.PSVersion.Major -ge 7) { powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath; exit }
 . ./certify-lib.ps1
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
