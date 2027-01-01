@@ -1,22 +1,23 @@
 . ./stagehands.ps1
 . ./scale.ps1
 [Dpi]::Scale('\\.\DISPLAY1', 125); Start-Sleep -Seconds 2
-$send = { param($k, $ms = 350) [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds $ms }
 Add-Type -Namespace K -Name B -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.IntPtr extra);'
-$names = "`n[taskbar]`nstyle = `"hidden`"`n[[workspace]]`nnumber = 1`nname = `"Web`"`n[[workspace]]`nnumber = 2`nname = `"Mail`"`n[[workspace]]`nnumber = 3`nname = `"Files`""
-Settings "[look]`nappearance = `"dark`"$names"
+Settings "[look]`nappearance = `"dark`"`nmotion = 1.6`n[taskbar]`nstyle = `"hidden`"`n[[workspace]]`nnumber = 1`nname = `"Web`"`n[[workspace]]`nnumber = 2`nname = `"Code`""
 $p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandardError ../out/err.txt; Start-Sleep -Seconds 4
 Open-Desk
-Loom focus-first; Start-Sleep -Seconds 2; Move-To 1500 1078; Save-Shot desk.png
-foreach ($i in 1..2) { Loom focus-right; Start-Sleep -Milliseconds 900 }; Loom overview; Start-Sleep -Milliseconds 1800; Save-Shot pos-overview.png; Loom overview; Start-Sleep -Milliseconds 1100; Loom focus-first; Start-Sleep -Milliseconds 900
-[K.B]::keybd_event(0x12, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1700; Save-Shot reminder.png; [K.B]::keybd_event(0x12, 0, 2, [IntPtr]::Zero); Start-Sleep -Milliseconds 1000
-Loom focus-last; Start-Sleep -Milliseconds 900; Loom move-to-workspace-3; Start-Sleep -Milliseconds 1200; Loom workspace-1; Start-Sleep -Milliseconds 1000; Loom focus-last; Start-Sleep -Milliseconds 900; Loom move-to-workspace-2; Start-Sleep -Milliseconds 1200; Loom workspace-1; Start-Sleep -Milliseconds 1000; Loom focus-first; Start-Sleep -Milliseconds 900; Loom focus-right; Start-Sleep -Milliseconds 900
-Loom overview; Start-Sleep -Milliseconds 1800; Save-Shot overview.png; Loom overview; Start-Sleep -Milliseconds 1200
-Loom search; Start-Sleep -Milliseconds 900; & $send 'wi' 1500; Save-Shot search.png; & $send '{ESC}' 900
-Loom clock; Start-Sleep -Milliseconds 1700; Save-Shot clock.png; & $send '{ESC}' 900
-Loom settings; Start-Sleep -Milliseconds 1900; Save-Shot strip.png; foreach ($n in 'islands', 'light', 'shortcuts', 'keyboard', 'programs', 'general') { & $send '{RIGHT}' 1100; Save-Shot "$n.png" }; Loom settings; Start-Sleep -Milliseconds 1200
-Loom welcome; Start-Sleep -Milliseconds 2200; Save-Shot welcome0.png; & $send '{ENTER}' 3600; Save-Shot welcome1.png; & $send '{ENTER}' 3300; Save-Shot welcome2.png; & $send '{ENTER}' 1600; & $send '{ENTER}' 2100; Save-Shot welcome4.png; & $send '{ESC}' 1000
-Settings "[look]`nappearance = `"light`"$names"; Start-Sleep -Seconds 2; Loom settings; Start-Sleep -Milliseconds 1900; Save-Shot strip-light.png; & $send '{RIGHT}' 1000; & $send '{RIGHT}' 1100; Save-Shot light-light.png; Loom settings; Start-Sleep -Milliseconds 1200
-Loom clock; Start-Sleep -Milliseconds 1700; Save-Shot clock-light.png; & $send '{ESC}' 900
-Loom welcome; Start-Sleep -Milliseconds 2200; & $send '{ENTER}' 1000; & $send '{ENTER}' 3300; Save-Shot welcome2-light.png; & $send '{ESC}' 1000
+Loom focus-first; Start-Sleep -Seconds 3; Move-To 1500 1078; Save-Shot d0.png
+$rec = Start-Process $ffmpeg -ArgumentList '-nostdin', '-y', '-f', 'gdigrab', '-framerate', '30', '-draw_mouse', '1', '-i', 'desktop', '-t', '46', '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '8', '-pix_fmt', 'yuv444p', '../out/demo.mp4' -PassThru -RedirectStandardError ../out/ff.txt -WindowStyle Hidden
+Start-Sleep -Milliseconds 2500
+$t0 = Get-Date; function Mark($w) { "{0,6:n2} {1}" -f ((Get-Date) - $t0).TotalSeconds, $w }
+Mark 'walk'; foreach ($i in 1..2) { Loom focus-right; Start-Sleep -Milliseconds 1600 }
+Mark 'wide'; Loom wide; Start-Sleep -Milliseconds 1500; Loom wide; Start-Sleep -Milliseconds 1500
+Mark 'hold'; [K.B]::keybd_event(0x12, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 2700; [K.B]::keybd_event(0x12, 0, 2, [IntPtr]::Zero); Start-Sleep -Milliseconds 1100
+Mark 'overview'; Loom overview; Start-Sleep -Milliseconds 1900
+Mark 'hover'; Glide 1500 1078 760 480 34; Start-Sleep -Milliseconds 900
+Mark 'carry'; Press; Glide 760 480 960 842 46; Start-Sleep -Milliseconds 700; Release; Start-Sleep -Milliseconds 2300
+Mark 'in'; Loom overview; Start-Sleep -Milliseconds 2400; Move-To 1500 1078
+Mark 'search'; Loom search; Start-Sleep -Milliseconds 1400; foreach ($c in 'l', 'o', 'o', 'm', 's') { [System.Windows.Forms.SendKeys]::SendWait($c); Start-Sleep -Milliseconds 230 }; Start-Sleep -Milliseconds 1100; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 2300
+Mark 'settings'; Loom settings; Start-Sleep -Milliseconds 2200; foreach ($i in 1..2) { [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep -Milliseconds 1600 }; Loom settings; Start-Sleep -Milliseconds 2200
+Mark 'end'
+$rec.WaitForExit(30000) | Out-Null
 Loom quit; $p.WaitForExit(5000) | Out-Null; "exit: $($p.ExitCode)"
