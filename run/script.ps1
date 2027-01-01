@@ -1,2 +1,2 @@
-& ./launch.ps1 
+& ./frames.ps1 
 "script exit: $LASTEXITCODE"
