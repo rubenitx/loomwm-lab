@@ -18,6 +18,9 @@ Stop-Process -Name ServerManager -Force -ErrorAction SilentlyContinue
 Get-Process SystemProperties* -ErrorAction SilentlyContinue | Stop-Process -Force
 Stop-Process -Name explorer -Force; Start-Sleep -Seconds 4; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 4 }
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
+# The terminal the machine itself works in is not part of the picture.
+Add-Type -Namespace Lab -Name H -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int c);'
+Get-Process WindowsTerminal -ErrorAction SilentlyContinue | ForEach-Object { [void][Lab.H]::ShowWindow($_.MainWindowHandle, 0) }
 New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 $flags = '--no-first-run', '--no-default-browser-check', '--disable-features=msEdgeOnRampFRE,msEdgeSidebarV2', '--force-dark-mode', '--hide-crash-restore-bubble'
