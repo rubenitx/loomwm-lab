@@ -1,30 +1,51 @@
+# loomwm without administrator rights beside programs that have them; and a minimum size of a program unaware of the scale.
 . ./head.ps1
-$page = 'file:///' + (Resolve-Path web.html).Path.Replace('\', '/')
-$ff = 'C:\ffprof'; New-Item -ItemType Directory -Force $ff | Out-Null
-Set-Content "$ff\user.js" (@('browser.aboutwelcome.enabled', 'datareporting.policy.dataSubmissionEnabled', 'browser.shell.checkDefaultBrowser', 'browser.warnOnQuit', 'dom.disable_open_during_load', 'browser.tabs.warnOnClose', 'browser.download.useDownloadDir' | ForEach-Object { "user_pref(`"$_`", false);" }) + 'user_pref("browser.startup.homepage_override.mstone", "ignore");' + 'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);')
-$chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
-$edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
-$fox = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
-foreach ($e in $chrome, $edge, $fox) { "$e $((Get-Item $e).VersionInfo.ProductVersion)" }
-Bench {
-  foreach ($b in @{ n = 'Chrome'; exe = $chrome; p = 'chrome' }, @{ n = 'Edge'; exe = $edge; p = 'msedge' }, @{ n = 'Firefox'; exe = $fox; p = 'firefox' }) {
-    $args2 = if ($b.p -eq 'firefox') { '-no-remote', '-profile', $ff, '-new-window', $page } else { "--user-data-dir=C:\prof-$($b.n)-$($script:Scale)", '--no-first-run', '--no-default-browser-check', '--disable-sync', '--new-window', $page }
-    App $b.n $b.p { Start-Process $b.exe -ArgumentList $args2 } 'Loom page' -extra {
-      param($h)
-      Focus-Win $h
-      # A popup of the page is a window of the browser like any other: in the strip or left alone.
-      Keys 'w' 2500; $pp = @(Wins $b.p | Where-Object Title -match 'Loom popup')[0]
-      if ($pp) { Start-Sleep 1; $s = Seat $pp.H; $pp = [Px]::Get([IntPtr]$pp.H); Check $b.n P1 'window.open popup is in its place or where the page put it' ((-not $s) -or $s.Kind -eq 'Floating' -or (Off $s.Want $pp.At) -le 0) 'a seat filled, or left alone' "$($s.Kind) $($s.Want) vs $($pp.At) style=$('{0:x8}' -f $pp.Style) own=$($pp.Owner)"; Shut "$($b.n)-popup" $pp.H } else { "    no popup" }
-      Dialog $b.n $b.p 'save dialog' $h '^s'
-      Dialog $b.n $b.p 'open dialog' $h '^o'
-      Belongs $b.n $b.p 'picture in picture' $h { Keys 'p' 500 } $null -nokeys
-      $pip = @(Wins $b.p | Where-Object { $_.Title -match 'icture' -and ($_.Ex -band 8) })[0]
-      if ($pip) { Loom workspace-next; Start-Sleep 1; $q = [Px]::Get([IntPtr]$pip.H); Check $b.n P2 'picture in picture stays over every workspace' ($q.Vis -and $q.At -eq $pip.At) $pip.At "$($q.At) vis=$($q.Vis)"; Loom workspace-previous; Start-Sleep 1; [void][Px]::PostMessageW([IntPtr]$pip.H, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 1 }
-      Full $b.n $h
-    } -noclose
-    # Killed and opened again: the bubble that offers the pages back hangs from the window.
-    if ($b.p -ne 'firefox') {
-      App "$($b.n)-again" $b.p { Start-Process $b.exe -ArgumentList $args2 } 'Loom page' -noabuse -extra { param($h) Start-Sleep 2; Wins $b.p | ForEach-Object { Show-Win $_ }; Save-Shot "$($b.n)-bubble-$($script:Scale).png" }
-    }
+Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+public static class Tk { [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t); [DllImport("advapi32.dll")] static extern bool GetTokenInformation(IntPtr t, int c, out int v, int n, out int r);
+public static bool Elevated(IntPtr p) { IntPtr t; int v = 1, r; if (!OpenProcessToken(p, 8, out t)) return true; GetTokenInformation(t, 20, out v, 4, out r); return v != 0; } }
+"@
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /out:pb.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll pb.cs
+function Tell($c) { Set-Content pb.cmd $c; Start-Sleep -Milliseconds 300 }
+function Low($exe, $arg) { runas /trustlevel:0x20000 "$exe $arg" | Out-Null; Start-Sleep -Seconds 3 }
+foreach ($pct in 100, 125) {
+  Set-Scale $pct
+  (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
+  New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null; Set-Content "$env:APPDATA\loomwm\settings.toml" "[look]`nappearance = `"dark`""
+  Remove-Item "$env:LOCALAPPDATA\loomwm\desk.txt" -ErrorAction SilentlyContinue
+  Low "$env:SystemRoot\System32\charmap.exe" ''
+  Start-Process ./pb.exe -ArgumentList 'pb.cmd', 'plain'; Start-Sleep -Seconds 4
+  $pb = @(Wins pb | Where-Object Title -match 'Frame')[0]; $at = $pb.At
+  Low (Resolve-Path ./loomwm.exe).Path '--log'; Start-Sleep -Seconds 3
+  $script:Wm = @(Get-Process loomwm | Sort-Object StartTime)[0]
+  Check P5 P5 'loomwm runs without administrator rights' (-not [Tk]::Elevated($script:Wm.Handle)) 'not elevated' "elevated=$([Tk]::Elevated($script:Wm.Handle))"
+  Check P5 P5 'pb runs with them' ([Tk]::Elevated((Get-Process pb).Handle)) 'elevated' ''
+  & ./loomc.exe state
+  $cm = @(Wins charmap)[0]; "    charmap elevated=$([Tk]::Elevated((Get-Process charmap).Handle)) $($cm.At)"
+  Check P5 P5 'the elevated window is left alone' ((-not (Seat $pb.H)) -and [Px]::Get([IntPtr]$pb.H).At -eq $at) "no seat, at $at" "seat=$((Seat $pb.H).Want) at $([Px]::Get([IntPtr]$pb.H).At)"
+  Calm P5 P5 'no insisting on the elevated one' $pb.H
+  $b = Arrive 'pb' { Start-Process ./pb.exe -ArgumentList 'pb2.cmd', 'max' } 'Frame'; Start-Sleep 2
+  Check P5 P5 'one that opens maximised is left alone' ($b -and -not (Seat $b.H) -and [Px]::IsZoomed([IntPtr]$b.H)) 'maximised, no seat' "$($b.W.At) $([Px]::Get([IntPtr]$b.H).At)"
+  Low "$env:SystemRoot\System32\notepad.exe" 'C:\Windows\win.ini'
+  "    normal ones: $(Layout)"
+  # The keys, as a hand gives them, with the elevated program in front.
+  foreach ($k in @{ n = 'focus left'; vk = 0x25; mods = @(0x12) }, @{ n = 'focus right'; vk = 0x27; mods = @(0x12) }, @{ n = 'focus first'; vk = 0x24; mods = @(0x12) }) {
+    Focus-Win $b.H; $f0 = Front
+    foreach ($m in $k.mods) { Down $m }; Down $k.vk; Up $k.vk; foreach ($m in $k.mods) { Up $m }; Start-Sleep -Milliseconds 1200
+    Check P5 P5 "$($k.n) with an elevated window in front" ((Front) -ne $f0) "away from $f0" "$(Front)"
   }
+  Focus-Win $b.H; Down 0x12; Down 0x22; Up 0x22; Up 0x12; Start-Sleep -Milliseconds 1200; "    after workspace-next: $(Front); $(Layout)"; Down 0x12; Down 0x21; Up 0x21; Up 0x12; Start-Sleep -Milliseconds 1200; "    after workspace-previous: $(Front)"
+  Focus-Win $b.H; Down 0x12; Down 0x20; Up 0x20; Up 0x12; Start-Sleep -Milliseconds 1200; Save-Shot "p5-$pct-search.png"; Check P5 P5 'search opens over an elevated window and has the keyboard' ((Front) -match 'loomwm') 'loomwm search' (Front); Keys '{ESC}'
+  Save-Shot "p5-$pct.png"
+  $c1 = LoomCpu; Start-Sleep 5; Check P5 P5 'quiet afterwards' (((LoomCpu) - $c1) -le 32) '~0 ms in 5 s' "$([int]((LoomCpu) - $c1)) ms"
+  Loom quit; Start-Sleep 3
+  "--- log"; Get-Content "$env:LOCALAPPDATA\loomwm\log.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^command' } | Select-Object -First 10
+  Get-Process pb, notepad, charmap, loomwm -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
+  # A minimum size of a program that knows nothing of the scale, in its own units.
+  Start-Process notepad; Start-Sleep 2; Start-Wm
+  $a = Arrive 'pb' { Start-Process ./pb.exe -ArgumentList 'pb.cmd', 'min' } 'Frame'
+  Start-Sleep 2; "    min: path $($a.Path)"; P1 PBmin $a; Show-Win ([Px]::Get([IntPtr]$a.H)); "    $(Layout)"; Calm PBmin P4 'with a minimum size' $a.H; Save-Shot "p5-$pct-min.png"
+  Get-Process pb, notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+  Stop-Wm
 }
+Summary
