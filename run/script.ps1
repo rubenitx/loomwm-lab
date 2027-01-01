@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts work 
+& ./throw.ps1 
+"script exit: $LASTEXITCODE"
