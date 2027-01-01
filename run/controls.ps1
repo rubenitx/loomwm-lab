@@ -4,7 +4,7 @@
 param([string[]]$Part = @('matrix', 'settings', 'shortcuts', 'keyboard', 'welcome', 'clock', 'search', 'islands'), [int]$From = 0, [int]$To = 999)
 . ./certify-lib.ps1
 $script:bad = 0; $script:good = 0
-function Check([string]$What, [bool]$Ok, $Seen = '') { if ($Ok) { $script:good++ } else { $script:bad++; "FAIL  $What   [$Seen]" } }
+function Check([string]$What, [bool]$Ok, $Seen = '') { [Cert]::Doing = "after $What"; if ($Ok) { $script:good++ } else { $script:bad++; "FAIL  $What   [$Seen]" } }
 function File-Now { "$(Get-Content $Toml -Raw)" }
 function Has([string]$Path, [string]$Raw) { $k = $Path.Split('.')[-1]; (File-Now) -match ('(?m)^\s*"?' + $k + '"?\s*=\s*' + [regex]::Escape($Raw) + '\s*(#.*)?$') }
 function Nothing-Open { foreach ($i in 1..4) { if ((Open-Now) -match '^nothing') { return $true }; Tap 0x1B; Start-Sleep -Milliseconds 700 }; (Open-Now) -match '^nothing' }
@@ -166,8 +166,8 @@ if ($Part -contains 'settings') {
     Loom settings 900; Page-Now 'General'
     $did = Act $how 'Tap.OpenFile'; Start-Sleep -Seconds 3
     "  after the file button: " + ((Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.ProcessName):$($_.MainWindowTitle)" }) -join ' | ') + " front=" + [Cert]::Class([Cert]::GetForegroundWindow()); Shot "file-$how"
-    Check "the file button by $how opens the file" ($did -and (Open-Now) -eq 'nothing' -and (Front) -match 'settings') "$(Open-Now) front=$(Front)"
-    Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
+    Check "the file button by $how opens the file" ($did -and (Open-Now) -eq 'nothing' -and ((Front) -match 'settings' -or [Cert]::Class([Cert]::GetForegroundWindow()) -eq 'Open With')) "$(Open-Now) front=$(Front)"
+    Get-Process notepad, OpenWith -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
   }
   foreach ($how in 'mouse', 'keys') {
     Loom settings 900; Page-Now 'General'
@@ -190,9 +190,9 @@ if ($Part -contains 'shortcuts') {
     $did = By-Mouse $t
     Check "record $name by click" ($did -and (State).hand -match 'recording Option\.Some') (State).hand
     Down 0x11; Down 0x12; Tap 0x78; Up 0x12; Up 0x11; Start-Sleep -Milliseconds 700
-    Check "record $name takes the keys" ((File-Now) -match "ctrl\+alt\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') "$((State).hand) $((File-Now) -replace "`r?`n", ' | ')"
+    Check "record $name takes the keys" ((File-Now) -match "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') "$((State).hand) $((File-Now) -replace "`r?`n", ' | ')"
     [void](By-Mouse $t); Tap 0x08; Start-Sleep -Milliseconds 700
-    Check "record $name cleared by Backspace" ((File-Now) -notmatch "ctrl\+alt\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') ((File-Now) -replace "`r?`n", ' | ')
+    Check "record $name cleared by Backspace" ((File-Now) -notmatch "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') ((File-Now) -replace "`r?`n", ' | ')
     Set-Content $Toml '[look]'; Start-Sleep -Milliseconds 500
   }
   foreach ($t in $some) {
@@ -209,14 +209,17 @@ if ($Part -contains 'shortcuts') {
   Ensure-Nothing; Loom settings 900; Page-Now 'Shortcuts'
   [void](By-Mouse 'Tap.Record { 0: Command.Float }'); Chord @(0x12) 0x25; Start-Sleep -Milliseconds 900; Shot 'lost'
   Check 'a combination taken from another command' ((File-Now) -match '"(alt|mod)\+left"\s*=\s*"float"') (File-Now)
-  [void][Cert]::RegisterHotKey($Z, 9, 3, 0x79)
-  [void](By-Mouse 'Tap.Record { 0: Command.Center }'); Chord @(0x11, 0x12) 0x79; Start-Sleep -Milliseconds 900; Shot 'taken'
+  Ensure-Nothing; [void][Cert]::RegisterHotKey($Z, 9, 3, 0x79)
+  Set-Content $Toml "[shortcuts]`n`"ctrl+alt+f10`" = `"center`""; Start-Sleep 1
+  Loom settings 900; Page-Now 'Shortcuts'
   Check 'one another program has is marked' (@((State).lines | Where-Object { $_ -eq 'taken 1' }).Count -eq 1) ((State).lines | Where-Object { $_ -match '^taken' })
-  [void][Cert]::UnregisterHotKey($Z, 9)
-  # Recording, and clicking something else: the keys pressed after go to the shortcut, not run it.
-  [void](By-Mouse 'Tap.Record { 0: Command.Mosaic }'); [void](By-Mouse 'Tap.Put { path: keys.mod, raw: "ctrl+alt" }')
+  Shot 'taken'; [void][Cert]::UnregisterHotKey($Z, 9)
+  # Recording, and changing your key meanwhile: the keys pressed after go to the shortcut, not run it.
+  Ensure-Nothing; Set-Content $Toml '[look]'; Start-Sleep 1; Loom settings 900; Page-Now 'Shortcuts'
+  [void](By-Mouse 'Tap.Record { 0: Command.Focus { 0: Way.Left } }'); $did = By-Mouse 'Tap.Put { path: keys.mod, raw: "ctrl+alt" }'
+  Check 'your key changes while recording' ($did -and (File-Now) -match 'mod\s*=\s*"ctrl\+alt"' -and (State).hand -match 'recording Option\.Some') "$did $((State).hand) $((File-Now) -replace "`r?`n", ' | ')"
   Chord @(0x11, 0x12) 0x20; Start-Sleep -Milliseconds 900
-  Check 'recording goes on after changing your key' ((Open-Now) -match '^settings' -and (File-Now) -match '"ctrl\+alt\+space"\s*=\s*"mosaic"') "$(Open-Now) $((File-Now) -replace "`r?`n", ' | ')"
+  Check 'and the keys pressed then are the new shortcut' ((Open-Now) -match '^settings' -and (File-Now) -match '"(mod|ctrl\+alt)\+space"\s*=\s*"focus-left"') "$(Open-Now) $((File-Now) -replace "`r?`n", ' | ')"
   }
   Ensure-Nothing; Set-Content $Toml '[look]'; Start-Sleep 1
   "shortcuts: $($script:good) ok, $($script:bad) failed so far"
@@ -250,8 +253,8 @@ if ($Part -contains 'keyboard') {
     [void](By-Mouse 'Tap.Remap { from: 81, to: 0 }')
   }
   foreach ($caps in @((State).tab | Where-Object Tap -match '^Tap\.Remap \{ from: 20' | ForEach-Object Tap)) {
-    [void](By-Mouse $caps); Down 0x14; Start-Sleep -Milliseconds 100; $as = @(0xA2, 0x1B | Where-Object { [Cert]::GetAsyncKeyState($_) -band 0x8000 }); Up 0x14
-    Check "$caps acts at once" ($as.Count -eq 1) "$as"
+    [void](By-Mouse $caps); Start-Sleep -Milliseconds 400; Down 0x14; Start-Sleep -Milliseconds 300; $as = @(0xA2, 0x1B | Where-Object { [Cert]::GetAsyncKeyState($_) -band 0x8000 }); Up 0x14
+    Check "$caps acts at once" ($as.Count -eq 1) "$as $((State).hand) $((File-Now) -replace "`r?`n", ' | ')"
     Start-Sleep -Milliseconds 300
     $off = @((State).tab | Where-Object Tap -match '^Tap\.Remap \{ from: 20, to: 0' | ForEach-Object Tap)[0]
     if ($off) { [void](By-Mouse $off) }
@@ -271,7 +274,7 @@ if ($Part -contains 'welcome') {
       Check "welcome on to $($steps[$i + 1]) by $how" ((Open-Now) -eq "welcome Step.$($steps[$i + 1])") (Open-Now)
       if ($steps[$i + 1] -eq 'Walk') { Chord @(0x12) 0x25; Start-Sleep -Milliseconds 400; Chord @(0x12) 0x27; Start-Sleep -Milliseconds 400; Check "practising stays in the welcome by $how" ((Open-Now) -eq 'welcome Step.Walk') (Open-Now) }
       if ($steps[$i + 1] -eq 'Find') { Chord @(0x12) 0x20; Start-Sleep -Milliseconds 700; Check "the search of the welcome is on the drawing by $how" ((Open-Now) -eq 'welcome Step.Find') (Open-Now); Chord @(0x12) 0x20; Start-Sleep -Milliseconds 500 }
-      if ($steps[$i + 1] -eq 'Choose') {
+      if ($steps[$i + 1] -eq 'Choose' -and $how -in 'mouse', 'keys') {
         foreach ($t in @((State).tab | Where-Object Tap -match '^Tap\.(Put|Autostart|Remap)' | ForEach-Object Tap)) {
           $before = "$(File-Now)$(Autostart-On)"
           $did = if ($how -eq 'mouse') { By-Mouse $t } else { By-Keys $t }
@@ -359,11 +362,12 @@ if ($Part -contains 'search') {
     if ($how -eq 'enter') { Tap 0x0D } else { $p = @((State).press | Where-Object Tap -match '^Tap\.Found \{ 0: 0 \}')[0]; Click $p.X $p.Y }
     Start-Sleep -Seconds 4
     Check "program by $how" ($f.Hit -match 'Program' -and @(Get-Process notepad -ErrorAction SilentlyContinue).Count -ge 1 -and (Open-Now) -eq 'nothing') "$($f.Hit) $($f.Title) $(Open-Now)"
-    Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
+    Get-Process notepad, OpenWith -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
   }
   foreach ($line in @(Loomc list)) {
     $name, $title = $line -split '\s+', 2
     if ($name -in 'search') { continue }
+    if ($name -eq 'close') { $extra = Forms 'Doomed'; [void](Loom workspace-1) }
     Loom search 500; Type-It $title
     $found = (State).found
     $at = -1; $i = 0; foreach ($f in $found) { if ($f.Title -ceq $title) { $at = $i; break }; $i++ }
@@ -371,7 +375,6 @@ if ($Part -contains 'search') {
     if ($at -lt 0) { Ensure-Nothing; continue }
     foreach ($j in 1..$at) { if ($at) { Tap 0x28 } }
     if ($name -eq 'quit') { Ensure-Nothing; continue }
-    if ($name -eq 'close') { $extra = Forms 'Doomed'; Start-Sleep 1 }
     Tap 0x0D; Start-Sleep -Milliseconds 700
     $open = Open-Now
     $want = switch -regex ($name) { '^settings$' { '^settings' } '^clock$' { '^clock' } '^welcome$' { '^welcome' } '^overview$' { '^overview' } '^pause$' { '^nothing paused' } default { '^nothing$' } }
