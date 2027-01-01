@@ -26,12 +26,12 @@ public static class Low {
 }
 "@
 (New-Object -ComObject Shell.Application).MinimizeAll()
-$forms = Forms 'C1,C2'
+foreach ($i in 1..2) { [Low]::Run("`"$env:SystemRoot\System32\notepad.exe`" C:\Windows\win.ini", $Bin); Start-Sleep 3 }
 New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null; Set-Content $Toml "[look]`nappearance = `"dark`""
 foreach ($exe in 'old', 'new') {
   Copy-Item "$exe.exe" loomwm.exe -Force; "======== $exe"
   [Low]::Run("`"$Bin\loomwm.exe`" --log", $Bin); Start-Sleep 5
-  Loom focus-first
+  Loom focus-first; "hand: $(Front)"; State | ForEach-Object { $_.lines }
   Down 0xA4; Start-Sleep -Milliseconds 1100; Shot "$exe-1-held"
   $late = Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', "$env:TEMP\cert-forms.ps1", '-Titles', 'Admin' -PassThru
   foreach ($t in 1..60) { if ([Cert]::FindWindowW([NullString]::Value, 'Admin') -ne $Z) { break }; Start-Sleep -Milliseconds 100 }
@@ -42,4 +42,4 @@ foreach ($exe in 'old', 'new') {
   Down 0xA4; Start-Sleep -Milliseconds 1100; Shot "$exe-5-again"; Up 0xA4; Start-Sleep -Milliseconds 700; Shot "$exe-6-let-go"
   Loom quit 2500; "left: $(@(Get-Process loomwm -ErrorAction SilentlyContinue).Count)"
 }
-Stop-Process $forms
+Stop-Process -Name notepad -ErrorAction SilentlyContinue
