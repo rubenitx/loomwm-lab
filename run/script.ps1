@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part shortcuts -From 29
+& ./stuck.ps1 
 "script exit: $LASTEXITCODE"
