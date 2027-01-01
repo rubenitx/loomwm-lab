@@ -2,9 +2,12 @@
 # a start. And it stays under the dialogs of the others and under full screen. Counts the pictures without it too.
 param([string[]]$Exes = @('old', 'new'))
 . ./certify-lib.ps1
-Add-Type -Namespace S -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(long p); [DllImport("user32.dll")] public static extern System.IntPtr GetAncestor(System.IntPtr h, uint f);'
+Add-Type -Namespace S -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(long p); [DllImport("user32.dll")] public static extern System.IntPtr GetAncestor(System.IntPtr h, uint f); [DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr after, int x, int y, int w, int c, uint f); [DllImport("user32.dll")] public static extern int GetWindowLongW(System.IntPtr h, int i);'
 & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /out:births.exe births.cs
 function At($x, $y) { [S.W]::GetAncestor([S.W]::WindowFromPoint(([long]$y -shl 32) -bor [long][uint32]$x), 2) }
+# As PowerToys does with Win + Ctrl + T, or a player with its own button. 0x13: no size, no place, no keyboard.
+function Pin($h, [int]$on) { [void][S.W]::SetWindowPos($h, [IntPtr]$(if ($on) { -1 } else { -2 }), 0, 0, 0, 0, 0x13) }
+function On-Top($h) { ([S.W]::GetWindowLongW($h, -20) -band 8) -ne 0 }
 function Say([string]$what, [bool]$ok, $seen) { if ($ok) { $script:good++ } else { $script:bad++ }; "{0} | {1} | {2,-66} | {3}" -f $exe, $(if ($ok) { 'ok  ' } else { 'FAIL' }), $what, $seen }
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
@@ -37,6 +40,10 @@ foreach ($exe in $Exes) {
   Set-Content "$env:TEMP\dlg.flag" 1; Start-Sleep 2; $d = [Cert]::FindWindowW([NullString]::Value, 'Its dialog'); $q = [int[]]::new(4); [void][Cert]::GetWindowRect($d, $q)
   $o = @((State).seats | Where-Object Title -eq 'Owner')[0]; Say 'a dialog of the strip is over it' ((At ([int](($q[0] + $q[2]) / 2)) ([int](($q[1] + $q[3]) / 2))) -eq $d) "dialog at $($q -join ','), its window had the keyboard: $f, now $(Front)"
   [void][Cert]::PostMessageW($d, 0x10, $Z, $Z); Start-Sleep 1
+  $c2 = [Cert]::FindWindowW([NullString]::Value, 'C2'); Pin $c2 1; foreach ($c in 'focus-first', 'focus-last', 'focus-first') { Loom $c 900 }
+  Say 'a window of the strip that its user pins on top keeps its pin' (On-Top $c2) "keyboard on $(Front)"; Pin $c2 0
+  Pin $h 1; Loom focus-first 600; Loom fullscreen 1500; Say 'and what floats keeps its own, over full screen' ((On-Top $h) -and (Up)) "on top: $(On-Top $h), seen: $(Up)"
+  Shot "$exe-pinned"; Loom fullscreen 1200; Pin $h 0; Loom focus-first 900; Say 'without its pin it is still over the strip' (Up) ''
   Loom focus-first 500; Loom quit 2500; Start-Loom $null; Loom focus-first 900; Say 'after starting again' (Up) "keyboard on $(Front)"
   "$exe | $good ok, $bad failed"; Loom quit 2000; Stop-Process $forms, $p, $own; Start-Sleep 1
 }
