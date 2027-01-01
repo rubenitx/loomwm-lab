@@ -89,6 +89,8 @@ public static class Cert {
 "@
 [void][Cert]::SetProcessDpiAwarenessContext([IntPtr]-4)
 $Z = [IntPtr]::Zero
+# The machines of GitHub may come with this dialog open.
+Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | Stop-Process -Force
 $Bin = (Get-Location).Path
 $Out = (Resolve-Path ../out).Path
 $Toml = "$env:APPDATA\loomwm\settings.toml"

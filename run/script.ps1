@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts home1,home2left 
+& ./yours.ps1 
+"script exit: $LASTEXITCODE"
