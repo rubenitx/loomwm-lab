@@ -25,6 +25,7 @@ function cover(i) {
 function tell() {
   navigator.mediaSession.metadata = new MediaMetadata(bare ? { title: 'Only a title' } : { title: names[song % 4] + (song > 3 ? ' ' + song : ''), artist: 'The Looms of ' + who, artwork: [{ src: cover(song), sizes: '320x180', type: 'image/png' }] })
   p.textContent = who + ' song ' + song + (a.paused ? ' paused' : ' playing')
+  document.title = 'Loom ' + p.textContent
 }
 const h = navigator.mediaSession
 h.setActionHandler('nexttrack', () => { song++; tell() })
