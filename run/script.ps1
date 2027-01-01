@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part matrix
+& ./slider.ps1 
 "script exit: $LASTEXITCODE"
