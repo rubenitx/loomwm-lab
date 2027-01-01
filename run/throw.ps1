@@ -29,8 +29,8 @@ foreach ($exe in $Exes) {
   foreach ($round in 1..$Rounds) { foreach ($hand in 'slow', 'quick') {
     # To the other end of its own workspace.
     Loom workspace-1 500; Loom focus-first 500; Loom overview 1100; $f = Far; $was = Order
-    $mine = @((State).seats | Where-Object Space -eq 1 | Sort-Object X); $a = $mine[0].Title; $z = $mine[-1].Title
-    Carry (Middle-Of $f.spot[$a]) (Middle-Of $f.spot[$z] 0.9) $hand; Let-Go; $now = Order
+    $mine = @((State).seats | Where-Object Space -eq 1 | Sort-Object X); $a = $mine[0].Title; $end = $mine[-1].Title
+    Carry (Middle-Of $f.spot[$a]) (Middle-Of $f.spot[$end] 0.9) $hand; Let-Go; $now = Order
     $on1 = @($now -split ' ' | Where-Object { $_[0] -eq '1' } | ForEach-Object { $_.Substring(1) })
     Say "$hand`: to the end of its workspace" ($on1[-1] -eq $a) "$was -> $now"
     # To the workspace below.
