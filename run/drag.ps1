@@ -30,7 +30,7 @@ foreach ($n in 1..$Times) {
   # Back to 12 with a click, sometimes while the last change is still being written.
   Start-Sleep -Milliseconds @(0, 30, 80, 140, 200, 400)[$rand.Next(6)]
   Click ($x - 95 + 61) $y; $w.Restart(); while ((Gap) -ne 12 -and $w.ElapsedMilliseconds -lt 2500) { Start-Sleep -Milliseconds 20 }
-  if ((Gap) -ne 12) { $lost++; "LOST click $n gap=$(Gap): $(Who)" }
+  if ((Gap) -ne 12) { $lost++; "LOST click $n gap=$(Gap): $(Who)"; Get-Content "$Out/err-*.txt" | Select-Object -Last 45 | ForEach-Object { "      $_" } }
 }
 "$Times drags, $lost lost"
 [Cert]::Stop(); [Cert]::Report('answers'); [Cert]::Worst(6)
