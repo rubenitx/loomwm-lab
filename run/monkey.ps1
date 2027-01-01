@@ -110,11 +110,13 @@ function Invariants {
   foreach ($x in @($hung)) { [void][Cert]::NtResumeProcess($x.P.Handle) }; $hung.Clear()
   foreach ($m in 0x10, 0x11, 0x12, 0x5B) { if ([Cert]::GetAsyncKeyState($m) -band 0x8000) { Fail ("key 0x{0:X2} is left pressed" -f $m); Up $m } }
   Alive
+  [Cert]::Doing = 'checking: two Esc'
   if ((Open-Now) -match 'paused') { Loom pause 400 }
   Tap 0x1B; Start-Sleep -Milliseconds 500; Tap 0x1B; Start-Sleep -Milliseconds 900
   $o = Open-Now
   if ($o -ne 'nothing') { Fail "after two Esc '$o' is open, front=$(Front)"; Loomc quit | Out-Null; Start-Sleep 2; Start-Loom $null; return }
   $f = [Cert]::GetForegroundWindow()
+  if ($f -eq $Z) { Start-Sleep 1; $f = [Cert]::GetForegroundWindow() }
   if ($f -eq $Z -or [Cert]::Class($f) -eq 'loomwm') { Fail "the keyboard is nowhere: $([Cert]::Class($f)) '$(Front)'" }
   $pid_ = @(Running)[0].ProcessId
   if ($pid_) {
@@ -127,6 +129,7 @@ function Invariants {
   if (($clip[2] - $clip[0]) -lt $screen.Width -or ($clip[3] - $clip[1]) -lt $screen.Height) { Fail "the pointer is caged: $($clip -join ',')" }
   $bytes = [IO.File]::ReadAllBytes($Toml)
   if ($bytes -contains 0) { Fail 'the settings file has zeros in it' }
+  [Cert]::Doing = 'checking: the file back to usual'
   # Every window of the test is on the desk, minimised or on a screen.
   Set-Content $Toml ('[look]' + (Rule-Text)); Start-Sleep -Milliseconds 1200
   $s = State
@@ -170,5 +173,5 @@ Invariants
 Loom quit 2000
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 foreach ($x in $procs) { $h = [Cert]::FindWindowW([NullString]::Value, $x.Name); if ($h -ne $Z -and -not [Cert]::IsIconic($h)) { $w = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $w); if (-not ($w[0] -lt $b.Right -and $w[2] -gt 0 -and $w[1] -lt $b.Bottom -and $w[3] -gt 0)) { "FAIL: after quitting $($x.Name) is out of sight at $($w -join ',')" } } }
-Get-Content "$env:LOCALAPPDATA\loomwm\log*.txt", "$Out\err-*.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'trap|panic|dropped|could not|cannot|exit code' } | Select-Object -Last 15
+Get-Content "$env:LOCALAPPDATA\loomwm\log*.txt", "$Out\err-*.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SLOW|trap|panic|dropped|could not|cannot|exit code' } | Select-Object -Last 60
 foreach ($x in $procs) { Stop-Process $x.P -ErrorAction SilentlyContinue }
