@@ -149,6 +149,9 @@ function State {
 function Focused { (State).Windows | Where-Object Focus | Select-Object -First 1 }
 function Row($title) { (State).Windows | Where-Object Title -eq $title }
 
+# The monitor a window of `state` belongs to: the one showing its workspace.
+function Own-Of($state, $w) { $state.Monitors | Where-Object Shows -eq $w.Space | Select-Object -First 1 }
+
 # What is wrong with the desk right now; nothing when all is well.
 function Wrong([switch]$Paused) {
   $s = State; $real = @(Screens); $bad = @()
@@ -161,23 +164,20 @@ function Wrong([switch]$Paused) {
     $strip = [int][Math]::Round(44 * $m.Scale)
     if ([Math]::Abs(($m.Work.Y - $m.Bounds.Y) - $strip) -gt 1) { $bad += "$($m.Name) keeps $($m.Work.Y - $m.Bounds.Y) px for the islands, not $strip" }
   }
-  foreach ($t in $script:titles) { if (-not ($s.Windows | Where-Object Title -eq $t)) { $bad += "$t is not looked after" } }
+  foreach ($t in $script:titles) { if (-not ($s.Windows | Where-Object Title -eq $t)) { $h = Handle $t; $bad += "$t is not looked after (iconic=$([Scr]::IsIconic($h)) visible=$([Scr]::IsWindowVisible($h)) at $(Show-Rect (Frame $h)))" } }
   foreach ($w in $s.Windows) {
     $h = Handle $w.Title
     if ($h -eq [IntPtr]::Zero) { continue }
     $r = Frame $h
     $on = @($real | Where-Object { Touches $r $_.Bounds })
-    $view = $w.Shown -and @($real | Where-Object { Touches $w.Want $_.Bounds }).Count -gt 0
-    # A column partly out of view that would show on the next monitor is parked instead.
-    if ($view -and $w.Kind -ne 'Floating') {
-      $own = Screen-Of $w.Want
-      if (@($real | Where-Object { (-not $own -or $_.Name -ne $own.Name) -and (Touches $w.Want $_.Bounds) }).Count -gt 0 -and (-not $own -or $on.Count -eq 0)) { $view = $false }
-    }
+    # Its monitor is the one that shows its workspace. A column out of view that would show on another one is parked.
+    $own = Own-Of $s $w
+    $view = $w.Shown -and $own -and (Touches $w.Want $own.Bounds) -and ($w.Kind -eq 'Floating' -or -not ($real | Where-Object { $_.Name -ne $own.Name -and (Touches $w.Want $_.Bounds) }))
     if ($view) {
       $d = [Math]::Max([Math]::Abs($r.X - $w.Want.X), [Math]::Abs($r.Y - $w.Want.Y))
       if ($d -gt 3 -or [Math]::Abs($r.W - $w.Want.W) -gt 40 -or [Math]::Abs($r.H - $w.Want.H) -gt 40) { $bad += "$($w.Title) ($($w.Kind)) wants $(Show-Rect $w.Want) is at $(Show-Rect $r)" }
-      if ($w.Kind -ne 'Floating' -and $on.Count -ne 1) { $bad += "$($w.Title) is on $($on.Count) monitors at $(Show-Rect $r)" }
-      if ($w.Focus -and -not ($on | Where-Object { Inside $r $_.Bounds 1 })) { $bad += "$($w.Title) has the keyboard and is not whole: $(Show-Rect $r)" }
+      if ($w.Kind -ne 'Floating' -and ($on.Count -ne 1 -or $on[0].Name -ne $own.Name)) { $bad += "$($w.Title) of $($own.Name) is on $(($on | ForEach-Object Name) -join '+') at $(Show-Rect $r)" }
+      if ($w.Focus -and $w.Kind -ne 'Floating' -and -not (Inside $r $own.Bounds 1)) { $bad += "$($w.Title) has the keyboard and is not whole: $(Show-Rect $r)" }
     } elseif ($on.Count -gt 0 -and -not [Scr]::IsIconic($h) -and -not $Paused) {
       $bad += "$($w.Title) should be out of sight (space $($w.Space) shown=$($w.Shown) want $(Show-Rect $w.Want)) and is at $(Show-Rect $r)"
     }
@@ -358,14 +358,16 @@ function Main-Loom { Get-CimInstance Win32_Process -Filter "Name='loomwm.exe'" |
 function Alive([string]$What) { Check $What ([bool](Main-Loom)) 'no loomwm running' }
 
 # ---------------------------------------------------------------- the walk
-function Monitor-Of-Focus { $f = Focused; if ($f) { (Screen-Of $f.Want).Name } }
+function Monitor-Of-Focus { $s = State; $f = $s.Windows | Where-Object Focus | Select-Object -First 1; if ($f) { (Own-Of $s $f).Name } }
 # Puts the keyboard on a window of that monitor.
 function Go-To($name) {
   foreach ($i in 1..(2 * @(Screens).Count)) {
     if ((Monitor-Of-Focus) -eq $name) { return $true }
     Loom monitor-next; Start-Sleep -Milliseconds 600
   }
-  (Monitor-Of-Focus) -eq $name
+  $on = Monitor-Of-Focus
+  if ($on -ne $name) { "  note  [$($script:layout)] cannot reach $name, keyboard on $on`: $(((& "$Bin\loomc.exe" state) -replace 'Kind\.', '' -replace ' real .*?\|', ' |') -join ' // ')" | Out-Host }
+  $on -eq $name
 }
 function Step-Ok($what) { Desk-Ok $what -Ms 3000 }
 
@@ -412,7 +414,7 @@ function Drag($title, $x, $y, [switch]$Alt) {
   Press; Glide $g[0] $g[1] $x $y 18; Start-Sleep -Milliseconds 250; Release
   if ($Alt) { Up 0x12 }
 }
-function Own($title) { (Screen-Of (Row $title).Want).Name }
+function Own($title) { $s = State; (Own-Of $s ($s.Windows | Where-Object Title -eq $title)).Name }
 function Walk-Drags {
   $screens = @(Screens | Sort-Object { $_.Bounds.X }, { $_.Bounds.Y })
   if ($screens.Count -lt 2) {
@@ -431,7 +433,7 @@ function Walk-Drags {
       foreach ($how in 'title', 'alt') {
         if (-not (Go-To $from.Name)) { "  note  [$($script:layout)] no window on $($from.Name) to drag ($tag $how)"; continue }
         $t = (Focused).Title
-        $there = @((State).Windows | Where-Object { $_.Shown -and $_.Kind -eq 'Tiled' -and (Screen-Of $_.Want).Name -eq $to.Name -and (Inside $_.Want $to.Bounds 2) })
+        $s = State; $there = @($s.Windows | Where-Object { $_.Shown -and $_.Kind -eq 'Tiled' -and (Own-Of $s $_).Name -eq $to.Name -and (Inside $_.Want $to.Bounds 2) })
         # By the title into the middle of a column, with Alt beside one.
         if ($there.Count) {
           $w = $there[0].Want
@@ -455,6 +457,8 @@ function Walk-Drags {
   foreach ($m in $screens) {
     if (-not (Go-To $m.Name)) { continue }
     $t = (Focused).Title; $r = Frame (Handle $t)
+    # A column alone on its monitor fills it whatever it is given.
+    $s = State; if (@($s.Windows | Where-Object { $_.Kind -eq 'Tiled' -and $_.Space -eq (Row $t).Space }).Count -lt 2) { continue }
     $x = $r.X + $r.W + 3; $y = $r.Y + [int]($r.H / 2)
     Move-To $x $y; Start-Sleep -Milliseconds 200; Press; Glide $x $y ($x - [int](220 * $m.Scale)) $y; Release
     Desk-Ok "resized by hand on monitor $($screens.Name.IndexOf($m.Name) + 1)" -Strips
