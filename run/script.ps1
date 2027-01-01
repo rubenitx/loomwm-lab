@@ -1,19 +1,135 @@
+# Bench for keyboard and mouse (I1-I7). Needs input-probe.ps1 beside it, and a loomwm built with
+# remap capslock=ctrl, natural_scroll, double_tap ctrl=search (and --plain for no settings).
 . ./lib.ps1
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
-Set-WinUserLanguageList es-ES -Force -ErrorAction SilentlyContinue; Set-Culture es-ES
-Start-Process notepad; Start-Sleep -Milliseconds 400; Start-Process explorer C:\Windows; Start-Process mspaint
-Start-Sleep -Seconds 4
-$p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandardError ../out/err.txt
-Start-Sleep -Milliseconds 3500
-Loom search; Record-Region 560 0 800 460 620 m
-Save-Shot s1.png
-[System.Windows.Forms.SendKeys]::SendWait('ch'); Start-Sleep -Milliseconds 150; [System.Windows.Forms.SendKeys]::SendWait('ro'); Start-Sleep -Milliseconds 900; Save-Shot s2.png
-[System.Windows.Forms.SendKeys]::SendWait('{BACKSPACE}{BACKSPACE}{BACKSPACE}{BACKSPACE}mosa'); Start-Sleep -Milliseconds 800; Save-Shot s3.png
-[System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Record-Region 560 0 800 460 500 c
-Start-Sleep -Milliseconds 900; Save-Shot s4.png; Front
-Show-Usage $p 'after'
-Loom quit
-$p.WaitForExit(5000) | Out-Null
-"exit: $($p.ExitCode)"
-Get-Content ../out/err.txt
+Add-Type -Namespace Lab -Name In -UsingNamespace System.Diagnostics -MemberDefinition @"
+[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.IntPtr extra);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, int data, System.IntPtr extra);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, int[] r);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);
+[DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint tid, int[] info);
+[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr h);
+[DllImport("ntdll.dll")] public static extern int NtResumeProcess(System.IntPtr h);
+public static double Moves(int n) { var w = Stopwatch.StartNew(); for (int i = 0; i < n; i++) mouse_event(1, (i & 1) == 0 ? 1 : -1, 0, 0, System.IntPtr.Zero); return w.Elapsed.TotalMilliseconds * 1000 / n; }
+public static double Keys(int n) { var w = Stopwatch.StartNew(); for (int i = 0; i < n; i++) { keybd_event(0x87, 0, 0, System.IntPtr.Zero); keybd_event(0x87, 0, 2, System.IntPtr.Zero); } return w.Elapsed.TotalMilliseconds * 1000 / (2 * n); }
+"@
+$I = [Lab.In]; $z = [IntPtr]::Zero
+function Down($vk) { $ext = if ($vk -in 0xA3,0xA5,0x25,0x26,0x27,0x28,0x5B) {1} else {0}; $I::keybd_event($vk, 0, $ext, $z); Start-Sleep -Milliseconds 30 }
+function Up($vk) { $ext = if ($vk -in 0xA3,0xA5,0x25,0x26,0x27,0x28,0x5B) {1} else {0}; $I::keybd_event($vk, 0, 2 -bor $ext, $z); Start-Sleep -Milliseconds 30 }
+function Tap($vk) { Down $vk; Up $vk }
+function Held { $h = @(); foreach ($k in 0xA0,0xA1,0xA2,0xA3,0xA4,0xA5,0x5B,0x5C,0x14) { if ($I::GetAsyncKeyState($k) -band 0x8000) { $h += '0x{0:X2}' -f $k } }; if ($h) { $h -join ',' } else { 'none' } }
+function Button($flag) { $I::mouse_event($flag, 0, 0, 0, $z); Start-Sleep -Milliseconds 60 }
+function Wheel($d) { $I::mouse_event(0x0800, 0, 0, $d, $z); Start-Sleep -Milliseconds 60 }
+function At($x, $y) { [void]$I::SetCursorPos($x, $y); Start-Sleep -Milliseconds 60 }
+function Glide($x1, $y1, $x2, $y2) { foreach ($i in 1..10) { At ($x1 + ($x2 - $x1) * $i / 10) ($y1 + ($y2 - $y1) * $i / 10) } }
+function Win($title) { [Lab.U]::FindWindowW([NullString]::Value, $title) }
+function Rect($title) { $r = [int[]]::new(4); [void]$I::GetWindowRect((Win $title), $r); $r }
+function Show($title) { $r = Rect $title; "$title at $($r[0]),$($r[1]) $($r[2]-$r[0])x$($r[3]-$r[1])" }
+function Mid($title) { $r = Rect $title; @([int](($r[0]+$r[2])/2), [int](($r[1]+$r[3])/2)) }
+function Focus($title) { Tap 0xE8; [void]$I::SetForegroundWindow((Win $title)); Start-Sleep -Milliseconds 400 }
+function Title { $s = New-Object System.Text.StringBuilder 200; [void][Lab.U]::GetWindowTextW([Lab.U]::GetForegroundWindow(), $s, 200); "$s" }
+function Said($log) { if (Test-Path $log) { Get-Content $log } }
+function Clear-Said { Remove-Item A.log, B.log -ErrorAction SilentlyContinue }
+function InMenu($title) { $id = 0; $t = $I::GetWindowThreadProcessId((Win $title), [ref]$id); $g = [int[]]::new(18); $g[0] = 72; [void]$I::GetGUIThreadInfo($t, $g); ($g[1] -band 4) -ne 0 }
+function Start-Loom([switch]$Plain) {
+  $a = @('--log'); if ($Plain) { $a += '--plain' }
+  $script:p = Start-Process ./loomwm.exe -ArgumentList $a -PassThru -RedirectStandardError ../out/err.txt
+  Start-Sleep -Milliseconds 3500
+}
+function Stop-Loom { Loom quit; if (-not $script:p.WaitForExit(5000)) { "DID NOT QUIT"; $script:p.Kill() }; "exit: $($script:p.ExitCode)"; Get-Content ../out/err.txt }
+
+Set-Content note.txt ''
+Start-Process notepad (Resolve-Path note.txt); Start-Sleep 1
+foreach ($w in @(@('ProbeA', 'A.log', 100), @('ProbeB', 'B.log', 900))) { Start-Process powershell -ArgumentList '-NoProfile', '-File', './input-probe.ps1', $w[0], (Join-Path $PWD $w[1]), $w[2], 200 -WindowStyle Hidden }
+Start-Sleep 6
+$note = 'note.txt - Notepad'
+
+"--- baseline cost without loomwm"
+At 960 600
+"moves {0:n1} us, keys {1:n1} us (per injected event)" -f $I::Moves(5000), $I::Keys(3000)
+
+Start-Loom
+"--- (1) Caps Lock as Ctrl"
+Focus 'ProbeA'; Clear-Said; Tap 0x7C; Start-Sleep -Milliseconds 200; "before: $(Said A.log)"
+Focus $note; "front: $(Title)"
+Set-Clipboard 'nothing'; [System.Windows.Forms.SendKeys]::SendWait('hello caps'); Start-Sleep -Milliseconds 300
+Down 0x14; "holding Caps, down: $(Held)"; Tap 0x41; Tap 0x43; Up 0x14; Start-Sleep -Milliseconds 300
+"clipboard after Caps+A Caps+C: '$(Get-Clipboard)'  down: $(Held)"
+Tap 0x23; Down 0x14; Tap 0x56; Tap 0x56; Down 0x56; Down 0x56; Up 0x56; Up 0x14; Start-Sleep -Milliseconds 300
+Down 0xA2; Tap 0x41; Tap 0x43; Up 0xA2; Start-Sleep -Milliseconds 300
+"clipboard after Caps+V V V(repeat): '$(Get-Clipboard)'  down: $(Held)"
+Focus 'ProbeA'; Clear-Said; Tap 0x7C; Start-Sleep -Milliseconds 200; "after: $(Said A.log)"
+
+"--- (2) double tap"
+Start-Sleep -Milliseconds 500
+Down 0xA2; Tap 0x43; Up 0xA2; Down 0xA2; Tap 0x43; Up 0xA2; Start-Sleep -Milliseconds 700; "after Ctrl+C twice, front: $(Title)"
+Start-Sleep -Milliseconds 500; Tap 0xA2; Tap 0xA2; Start-Sleep -Milliseconds 900; "after Ctrl Ctrl, front: $(Title)"; Tap 0x1B; Start-Sleep -Milliseconds 700
+"after Escape, front: $(Title)"
+Tap 0x14; Tap 0x14; Start-Sleep -Milliseconds 900; "after Caps Caps, front: $(Title)"; Tap 0x1B; Start-Sleep -Milliseconds 700
+Tap 0xA2; At 500 450; Button 2; Button 4; Tap 0xA2; Start-Sleep -Milliseconds 700; "after Ctrl click Ctrl, front: $(Title)"
+
+"--- (3) wheel, natural_scroll on"
+Focus 'ProbeA'; Start-Sleep -Milliseconds 600; $m = Mid 'ProbeA'; At $m[0] $m[1]; Clear-Said
+1..5 | % { Wheel 120 }; 1..2 | % { Wheel -40 }; $I::mouse_event(0x1000, 0, 0, 120, $z); Start-Sleep -Milliseconds 400
+"probe got: $((Said A.log | ? { $_ -like 'wheel*' }) -join ' ')"
+
+"--- (4) mod drag"
+Start-Sleep 1; Show 'ProbeA'; Show 'ProbeB'
+Clear-Said; $m = Mid 'ProbeA'; $b = Mid 'ProbeB'; At $m[0] $m[1]
+Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Glide $m[0] $m[1] ($b[0]+150) $b[1]; Start-Sleep -Milliseconds 100; "tiled, mid-drag: $(Show 'ProbeA')"; Button 4; Up 0xA4; Start-Sleep 1
+"tiled, dropped to the right of B: $(Show 'ProbeA') | $(Show 'ProbeB')"
+Focus 'ProbeA'; Loom float; Start-Sleep 1; "floated: $(Show 'ProbeA')"
+$m = Mid 'ProbeA'; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Glide $m[0] $m[1] ($m[0]+200) ($m[1]+100); Button 4; Up 0xA4; Start-Sleep 1
+"floating, moved by +200,+100: $(Show 'ProbeA')"
+$r = Rect 'ProbeA'; $x = $r[2]-60; $y = $r[3]-60; At $x $y; Down 0xA4; Start-Sleep -Milliseconds 150; Button 8; Glide $x $y ($x-150) ($y-80); Button 16; Up 0xA4; Start-Sleep 1
+"floating, right drag from bottom right by -150,-80: $(Show 'ProbeA')"
+$m = Mid 'ProbeA'; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Glide $m[0] $m[1] ($m[0]-300) ($m[1]-150); Start-Sleep -Milliseconds 100; "before Esc: $(Show 'ProbeA')"; Tap 0x1B; Start-Sleep -Milliseconds 800; "after Esc, button still down: $(Show 'ProbeA') front: $(Title)"; Button 4; Up 0xA4; Start-Sleep -Milliseconds 500
+Loom float; Start-Sleep 1
+$r = Rect 'ProbeB'; $x = $r[2]-60; $y = [int](($r[1]+$r[3])/2); "tiled before resize: $(Show 'ProbeA') | $(Show 'ProbeB')"
+At $x $y; Down 0xA4; Start-Sleep -Milliseconds 150; Button 8; Glide $x $y ($x-200) $y; Button 16; Up 0xA4; Start-Sleep 1
+"tiled after resize of B by -200: $(Show 'ProbeA') | $(Show 'ProbeB')"
+"probes saw: $((Said A.log) + (Said B.log) | ? { $_ -match '^(down|up|menu|key 27)' })  (expected nothing)"
+"--- mod wheel"
+Focus 'ProbeA'; $m = Mid 'ProbeA'; At $m[0] $m[1]; Clear-Said
+Down 0xA4; Start-Sleep -Milliseconds 150; "front: $(Title)"; Wheel -120; Start-Sleep -Milliseconds 700; "wheel down: $(Title)"; Wheel 120; Start-Sleep -Milliseconds 700; "wheel up: $(Title)"
+Down 0xA0; Wheel -120; Start-Sleep -Milliseconds 900; "shift wheel down: front '$(Title)'"; Loom dump; Start-Sleep -Milliseconds 300; Wheel 120; Start-Sleep -Milliseconds 900; Up 0xA0; Up 0xA4; "shift wheel up: $(Title)"
+"probes saw wheel: $((Said A.log) + (Said B.log) | ? { $_ -like 'wheel*' })  (expected nothing)"
+At 500 600; Clear-Said; Button 2; Button 4; Start-Sleep -Milliseconds 300; "plain click without mod reaches the program: $((Said A.log) + (Said B.log))"
+
+"--- (5) menu bar"
+Focus $note; Tap 0xA4; Start-Sleep -Milliseconds 500; "control, Alt alone opens the menu: $(InMenu $note)"; Tap 0x1B; Tap 0x1B; Start-Sleep -Milliseconds 300
+Focus $note; Down 0xA4; Tap 0x24; Up 0xA4; Start-Sleep -Milliseconds 800; Focus $note; "after Alt+Home (a shortcut of ours): menu=$(InMenu $note)"
+Down 0xA4; Tap 0x25; Up 0xA4; Start-Sleep -Milliseconds 800; "after Alt+Left: front '$(Title)' menu of notepad=$(InMenu $note) menu of front=$(InMenu (Title))"
+Focus $note; $m = Mid $note; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Glide $m[0] $m[1] ($m[0]+30) $m[1]; Button 4; Up 0xA4; Start-Sleep -Milliseconds 800; "after Alt+drag: menu=$(InMenu $note)  down: $(Held)"
+
+"--- (6) cost with hooks"
+At 960 600
+"keyboard hook only (remap): moves {0:n1} us, keys {1:n1} us" -f $I::Moves(5000), $I::Keys(3000)
+Down 0xA4; Start-Sleep -Milliseconds 200; "alt held, both hooks: moves {0:n1} us, keys {1:n1} us" -f $I::Moves(5000), $I::Keys(3000); Up 0xA4
+Start-Sleep 2; $p.Refresh(); $c = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh(); "cpu at rest over 10 s: $($p.TotalProcessorTime.TotalMilliseconds - $c) ms"
+Show-Usage $p 'with everything'
+Loom dump; Start-Sleep -Milliseconds 300
+
+"--- (7) pause, dropped hooks, quit with Caps held"
+Loom pause; Start-Sleep -Milliseconds 700; Focus 'ProbeA'; Clear-Said
+Tap 0x14; Tap 0x7C; Start-Sleep -Milliseconds 300; "paused, Caps is Caps: $(Said A.log)"; Tap 0x14; $p.Refresh(); "threads paused: $($p.Threads.Count)"
+Loom pause; Start-Sleep -Milliseconds 700; Clear-Said; Down 0x14; "resumed, holding Caps, down: $(Held)"
+Loom pause; Start-Sleep -Milliseconds 700; "paused while Caps held, down: $(Held)"; Up 0x14
+Loom pause; Start-Sleep -Milliseconds 700
+[void]$I::NtSuspendProcess($p.Handle); $w = [Diagnostics.Stopwatch]::StartNew(); 1..15 | % { Tap 0x87 }; At 900 600; At 905 600; "keys while loomwm was frozen took $($w.ElapsedMilliseconds) ms"; [void]$I::NtResumeProcess($p.Handle); Start-Sleep 1
+Tap 0x87; Start-Sleep -Milliseconds 300; Down 0x14; "after the freeze, holding Caps, down: $(Held)"; Up 0x14; "released, down: $(Held)"
+Down 0x14; "holding Caps before quit, down: $(Held)"
+Stop-Loom
+"after quit with Caps still held, down: $(Held)"; Up 0x14; "released: $(Held)"
+
+"--- (3b) wheel, no settings"
+Start-Loom -Plain
+Focus 'ProbeA'; Start-Sleep -Milliseconds 600; $m = Mid 'ProbeA'; At $m[0] $m[1]; Clear-Said
+1..5 | % { Wheel 120 }; 1..2 | % { Wheel -40 }; Start-Sleep -Milliseconds 400
+"probe got: $((Said A.log | ? { $_ -like 'wheel*' }) -join ' ')"
+At 960 600; "plain loomwm: moves {0:n1} us, keys {1:n1} us" -f $I::Moves(5000), $I::Keys(3000)
+Stop-Loom
