@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts workmiddle -Only drags
+& ./monkey.ps1 -Seed 53 -Minutes 5
+"script exit: $LASTEXITCODE"
