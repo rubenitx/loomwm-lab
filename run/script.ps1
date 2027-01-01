@@ -11,6 +11,7 @@ Add-Type -Namespace Lab -Name In -UsingNamespace System.Diagnostics -MemberDefin
 [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, int[] r);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
+[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);
 [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint tid, int[] info);
 [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr h);
@@ -27,7 +28,7 @@ function Button($flag) { $N::mouse_event($flag, 0, 0, 0, $z); Start-Sleep -Milli
 function Wheel($d) { $N::mouse_event(0x0800, 0, 0, $d, $z); Start-Sleep -Milliseconds 60 }
 function At($x, $y) { [void]$N::SetCursorPos($x, $y); Start-Sleep -Milliseconds 60 }
 function Glide($x1, $y1, $x2, $y2) { foreach ($i in 1..10) { At ($x1 + ($x2 - $x1) * $i / 10) ($y1 + ($y2 - $y1) * $i / 10) } }
-function Win($title) { [Lab.U]::FindWindowW([NullString]::Value, $title) }
+function Win($title) { if ($title -is [IntPtr]) { $title } else { [Lab.U]::FindWindowW([NullString]::Value, $title) } }
 function Rect($title) { $r = [int[]]::new(4); [void]$N::GetWindowRect((Win $title), $r); $r }
 function Show($title) { $r = Rect $title; "$title at $($r[0]),$($r[1]) $($r[2]-$r[0])x$($r[3]-$r[1])" }
 function Mid($title) { $r = Rect $title; @([int](($r[0]+$r[2])/2), [int](($r[1]+$r[3])/2)) }
@@ -47,7 +48,8 @@ Set-Content note.txt ''
 Start-Process notepad (Resolve-Path note.txt); Start-Sleep 1
 foreach ($w in @(@('ProbeA', 'A.log', 100), @('ProbeB', 'B.log', 900))) { Start-Process powershell -ArgumentList '-NoProfile', '-File', './input-probe.ps1', $w[0], (Join-Path $PWD $w[1]), $w[2], 200 -WindowStyle Hidden }
 Start-Sleep 6
-$note = 'note.txt - Notepad'
+# By handle: its title changes as soon as it is typed in.
+$note = (Get-Process notepad | ? MainWindowHandle -ne 0 | Select-Object -First 1).MainWindowHandle
 
 function Cost($label) {
   At 960 600
@@ -90,7 +92,7 @@ Focus 'ProbeA'; Start-Sleep -Milliseconds 600; $m = Mid 'ProbeA'; At $m[0] $m[1]
 
 "--- (4) mod drag"
 Start-Sleep 1; Show 'ProbeA'; Show 'ProbeB'
-Focus $note; Loom move-to-workspace-3; Start-Sleep 1; Loom workspace-1; Start-Sleep 1; Focus 'ProbeA'; Start-Sleep 1; "now: $(Show 'ProbeA') | $(Show 'ProbeB')"
+[void]$N::ShowWindow($note, 6); Start-Sleep 1; Focus 'ProbeA'; Start-Sleep 1; "now: $(Show 'ProbeA') | $(Show 'ProbeB')"
 Clear-Said; $m = Mid 'ProbeA'; $b = Mid 'ProbeB'; At $m[0] $m[1]
 Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Loom dump; Start-Sleep -Milliseconds 300; Glide $m[0] $m[1] ($b[0]+150) $b[1]; Start-Sleep -Milliseconds 100; "tiled, mid-drag: $(Show 'ProbeA')"; Button 4; Up 0xA4; Start-Sleep 1
 Loom dump; Start-Sleep -Milliseconds 300; "tiled, dropped to the right of B: $(Show 'ProbeA') | $(Show 'ProbeB')"
@@ -146,6 +148,7 @@ Cost 'loomwm, no hooks'
 Down 0xA4; Start-Sleep -Milliseconds 200; Cost 'loomwm, mod held (mouse hook only)'; Up 0xA4
 Stop-Loom
 "--- AltGr on a Spanish layout; mod=win; ctrl remapped to shift"
+[void]$N::ShowWindow($note, 9); Start-Sleep 1
 Add-Type -Namespace Lab -Name K -MemberDefinition @"
 [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr LoadKeyboardLayoutW(string id, uint flags);
 "@
