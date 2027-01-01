@@ -1,2 +1,2 @@
-& ./upgrade.ps1 
+& ./answers.ps1 
 "script exit: $LASTEXITCODE"
