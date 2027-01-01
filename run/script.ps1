@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part matrix,clock,islands
+& ./clicks.ps1 
 "script exit: $LASTEXITCODE"
