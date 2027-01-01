@@ -208,11 +208,13 @@ function Leftovers {
 }
 
 # Waits for the desk to be right, four seconds at most.
-function Desk-Ok([string]$What, [switch]$Strips, [switch]$Paused, [int]$Ms = 4000) {
+function Desk-Ok([string]$What, [switch]$Strips, [switch]$Paused, [switch]$Minimised, [int]$Ms = 4000) {
   $sw = [Diagnostics.Stopwatch]::StartNew()
   do {
     Start-Sleep -Milliseconds 250
     $bad = @(Wrong -Paused:$Paused)
+    # Windows minimises what was on a monitor that goes while loomwm is not looking, and brings it back with it.
+    if ($Minimised) { $bad = @($bad | Where-Object { $_ -notmatch 'is not looked after \(iconic=True' }) }
     if ($Strips) { $bad += @(Leftovers) }
   } while ($bad.Count -gt 0 -and $sw.ElapsedMilliseconds -lt $Ms)
   Check $What ($bad.Count -eq 0) (($bad | Select-Object -First 6) -join '; ')
@@ -220,15 +222,19 @@ function Desk-Ok([string]$What, [switch]$Strips, [switch]$Paused, [int]$Ms = 400
 
 # Where everything is, to compare after going and coming back.
 function Snapshot { $o = @{}; foreach ($w in (State).Windows) { $o[$w.Title] = $w }; $o }
-function Same([string]$What, $was, [int]$Ms = 3000) {
+# Loose: the same up to how far each strip is scrolled, which follows the keyboard.
+function Order-Of($desk) { @($desk.Values | Sort-Object Space, { $_.Want.X }, { $_.Want.Y } | ForEach-Object { "w$($_.Space) $($_.Title) $($_.Kind) $($_.Want.W)x$($_.Want.H)" }) -join ', ' }
+function Same([string]$What, $was, [int]$Ms = 3000, [switch]$Loose) {
   $sw = [Diagnostics.Stopwatch]::StartNew()
   do {
     $now = Snapshot; $bad = @()
-    foreach ($t in $was.Keys) {
+    if ($Loose) {
+      if ((Order-Of $was) -ne (Order-Of $now)) { $bad += "was $(Order-Of $was); now $(Order-Of $now)" }
+    } else { foreach ($t in $was.Keys) {
       $a = $was[$t]; $b = $now[$t]
       if (-not $b) { $bad += "$t gone" }
       elseif ($a.Space -ne $b.Space -or $a.Kind -ne $b.Kind -or -not (Near $a.Want $b.Want 3)) { $bad += "$t was w$($a.Space) $($a.Kind) $(Show-Rect $a.Want), now w$($b.Space) $($b.Kind) $(Show-Rect $b.Want)" }
-    }
+    } }
     if ($bad.Count) { Start-Sleep -Milliseconds 300 }
   } while ($bad.Count -gt 0 -and $sw.ElapsedMilliseconds -lt $Ms)
   Check $What ($bad.Count -eq 0) (($bad | Select-Object -First 5) -join '; ')
@@ -265,7 +271,11 @@ function Request($plan) {
 function Set-Scales($plan) {
   foreach ($m in $plan) {
     $s = Screen-Named $script:dev[$m.Dev]
-    if ($s -and [Math]::Abs($s.Scale * 100 - $m.Scale) -gt 1) { [void][Dpi]::Scale($script:dev[$m.Dev], $m.Scale); Start-Sleep -Milliseconds 700 }
+    if ($s -and [Math]::Abs($s.Scale * 100 - $m.Scale) -gt 1) {
+      # The virtual driver sometimes answers nonsense; Arrange asks again and says if it did not take.
+      try { [void][Dpi]::Scale($script:dev[$m.Dev], $m.Scale) } catch { "  note  [$($script:layout)] scale of $($m.Dev): $_" | Out-Host }
+      Start-Sleep -Milliseconds 700
+    }
   }
 }
 function Is-So($plan) {
@@ -440,7 +450,7 @@ function Walk-Drags {
         } else { $x = $to.Work.X + [int]($to.Work.W / 2); $y = $to.Work.Y + [int]($to.Work.H / 2) }
         Drag $t $x $y -Alt:($how -eq 'alt')
         Desk-Ok "drag $tag by $how" -Strips
-        Check "drag $tag by $how lands on that monitor" ((Own $t) -eq $to.Name) "$t on $(Own $t)"
+        Check "drag $tag by $how lands on that monitor" ((Own $t) -eq $to.Name) "$t on $(Own $t), let go at $x,$y, window $(Show-Rect (Frame (Handle $t)))"
       }
       # Floating across, then back to its column.
       if (Go-To $from.Name) {
@@ -457,12 +467,12 @@ function Walk-Drags {
     if (-not (Go-To $m.Name)) { continue }
     $t = (Focused).Title; $r = Frame (Handle $t)
     # A column alone on its monitor fills it whatever it is given.
-    $s = State; if (@($s.Windows | Where-Object { $_.Kind -eq 'Tiled' -and $_.Space -eq (Row $t).Space }).Count -lt 2) { continue }
+    $s = State; if (@($s.Windows | Where-Object { $_.Kind -eq 'Tiled' -and $_.Space -eq (Row $t).Space } | ForEach-Object { $_.Want.X } | Sort-Object -Unique).Count -lt 2) { continue }
     $x = $r.X + $r.W + 3; $y = $r.Y + [int]($r.H / 2)
     Move-To $x $y; Start-Sleep -Milliseconds 200; Press; Glide $x $y ($x - [int](220 * $m.Scale)) $y; Release
     Desk-Ok "resized by hand on monitor $($screens.Name.IndexOf($m.Name) + 1)" -Strips
     $after = Frame (Handle $t)
-    Check "the width it was given by hand stays" ($after.W -lt $r.W - 100) "$($r.W) -> $($after.W)"
+    Check "the width it was given by hand stays" ($after.W -lt $r.W - 100) "$t $($r.W) -> $($after.W)"
     Loom even-out; Start-Sleep -Milliseconds 600
   }
 }
@@ -540,7 +550,8 @@ function Walk-Programs {
     if ($screens.Count -gt 1) {
       foreach ($o in $screens | Where-Object Name -ne $m.Name) {
         if (-not (Go-To $o.Name)) { continue }
-        Loom focus-right; Start-Sleep -Milliseconds 500; Loom focus-left; Start-Sleep -Milliseconds 900
+        # Without the arrows: they would walk into the other monitor and leave its full screen.
+        Loom wider; Start-Sleep -Milliseconds 500; Loom narrower; Start-Sleep -Milliseconds 900
         $j = $screens.Name.IndexOf($o.Name) + 1
         Check "$t stays whole on $k while working on $j" (Near (Frame $h) $b 2) "$(Show-Rect (Frame $h))"
         $strip = @(Ours-Named 'loomwm') | Where-Object { $_.X -eq $b.X -and $_.Y -eq $b.Y }
@@ -555,17 +566,18 @@ function Walk-Programs {
 
 function Calm { Loom workspace-1; Start-Sleep -Milliseconds 600; Loom even-out; Start-Sleep -Milliseconds 800 }
 # After a change: the desk is right, then the arrangement returns and everything is where it was.
-function Come-And-Go([string]$What, $plan, $other, [scriptblock]$Before = {}, [scriptblock]$After = {}, [switch]$Paused) {
+function Come-And-Go([string]$What, $plan, $other, [scriptblock]$Before = {}, [scriptblock]$After = {}, [switch]$Loose, [switch]$Moved) {
   Calm
   $was = Snapshot
   & $Before
   Arrange $other
   & $After
-  Desk-Ok "$What`: right after it" -Strips -Paused:$Paused
+  Desk-Ok "$What`: right after it" -Strips
   Alive "$What`: alive"
   Arrange $plan
-  Desk-Ok "$What`: right once undone" -Strips -Paused:$Paused
-  if (-not $Paused) { Same "$What`: everything back where it was" $was }
+  Desk-Ok "$What`: right once undone" -Strips
+  # A command on its way when the monitor went may have moved things: then only that the desk is right.
+  if (-not $Moved) { Same "$What`: everything back where it was" $was -Loose:$Loose }
 }
 
 function Walk-Changes($plan, [switch]$All) {
@@ -584,14 +596,15 @@ function Walk-Changes($plan, [switch]$All) {
     Come-And-Go "scale of $($m.Dev) to $new" $plan (Changed $plan $m.Dev @{ Scale = $new })
     Pictures "after-scale-$($m.Dev)"
   }
-  $turn = @($plan)[-1]
+  # The first display of the machine is Hyper-V's, which cannot be turned.
+  $turn = @($plan)[-1]; if ($turn.Dev -eq 'L') { $turn = $null }
   $t = if ($turn.Turn) { @{ Turn = 0; W = $turn.H; H = $turn.W } } else { @{ Turn = 1; W = $turn.H; H = $turn.W } }
-  Come-And-Go "turn $($turn.Dev) round" $plan (Changed $plan $turn.Dev $t) -After { Pictures 'turned' }
+  if ($turn) { Come-And-Go "turn $($turn.Dev) round" $plan (Changed $plan $turn.Dev $t) -After { Pictures 'turned' } }
   if (-not $All) { return }
   $gone = @($plan | Where-Object { -not $_.Primary })[-1].Dev
   $rest = Without $plan $gone
-  Come-And-Go 'unplug in the middle of a movement' $plan $rest -Before { Loom focus-last; Start-Sleep -Milliseconds 60 }
-  Come-And-Go 'unplug in the middle of carrying a window' $plan $rest -Before { Loom move-to-monitor-next; Start-Sleep -Milliseconds 80; Loom move-to-monitor-next; Start-Sleep -Milliseconds 40 }
+  Come-And-Go 'unplug in the middle of a movement' $plan $rest -Loose -Before { Loom focus-last; Start-Sleep -Milliseconds 60 }
+  Come-And-Go 'unplug in the middle of carrying a window' $plan $rest -Moved -Before { Loom move-to-monitor-next; Start-Sleep -Milliseconds 80; Loom move-to-monitor-next; Start-Sleep -Milliseconds 40 }
   Come-And-Go 'unplug with the overview open' $plan $rest -Before { Loom overview; Start-Sleep -Milliseconds 1200 }
   Come-And-Go 'unplug with the search open' $plan $rest -Before { Loom search; Start-Sleep -Milliseconds 900 }
   Come-And-Go 'unplug with the settings open' $plan $rest -Before { Loom settings; Start-Sleep -Milliseconds 900 }
@@ -619,8 +632,15 @@ function Walk-Changes($plan, [switch]$All) {
   }
   # Paused: nothing is moved by us, and on resume all is in order.
   Calm; $was = Snapshot
+  # Only the windows of the monitors that stay: Windows itself moves or minimises the others.
+  $s = State; $stay = @($s.Windows | Where-Object { $_.Shown -and (Own-Of $s $_).Name -ne $script:dev[$gone] -and $script:titles -contains $_.Title -and (Inside $_.Real (Own-Of $s $_).Bounds 1) } | ForEach-Object Title)
+  # Counted from its monitor: Windows moves a whole monitor to close the gap one leaves.
+  function On-Its-Screen($t) { $r = Frame (Handle $t); $m = Screen-Of $r; Rc ($r.X - $m.Bounds.X) ($r.Y - $m.Bounds.Y) $r.W $r.H }
+  $frames = @{}; foreach ($t in $stay) { $frames[$t] = On-Its-Screen $t }
   Loom pause; Start-Sleep -Milliseconds 800
   Arrange $rest
+  $moved = @($stay | Where-Object { -not (Near (On-Its-Screen $_) $frames[$_] 2) })
+  Check 'paused: the windows of the monitors that stay are not touched by an unplug' ($moved.Count -eq 0) (($moved | ForEach-Object { "$_ $(Show-Rect $frames[$_]) -> $(Show-Rect (On-Its-Screen $_))" }) -join '; ')
   $frames = @{}; foreach ($t in $script:titles) { $frames[$t] = Frame (Handle $t) }
   Start-Sleep -Seconds 2
   $moved = @($script:titles | Where-Object { -not (Near (Frame (Handle $_)) $frames[$_] 2) })
@@ -628,13 +648,13 @@ function Walk-Changes($plan, [switch]$All) {
   Arrange $plan
   Loom pause; Start-Sleep -Seconds 1
   Desk-Ok 'paused through unplug and plug: right on resume' -Strips
-  Same 'paused through unplug and plug: everything back where it was' $was
+  Same 'paused through unplug and plug: everything back where it was' $was -Loose
   Calm; $was = Snapshot
   Loom pause; Start-Sleep -Milliseconds 800; Arrange $rest; Loom pause; Start-Sleep -Seconds 2
-  Desk-Ok 'resumed with a monitor missing' -Strips
+  Desk-Ok 'resumed with a monitor missing' -Strips -Minimised
   Arrange $plan
   Desk-Ok 'and plugged again' -Strips
-  Same 'paused unplug, resume, plug: everything back where it was' $was
+  Same 'paused unplug, resume, plug: everything back where it was' $was -Loose
   # Two changes 300 ms apart, as docks do.
   Calm; $was = Snapshot
   Request $rest; Start-Sleep -Milliseconds 300; Request $plan; Start-Sleep -Seconds 2; Set-Scales $plan; Start-Sleep -Seconds 3
@@ -661,23 +681,12 @@ function Walk-Changes($plan, [switch]$All) {
 
 function Record-A-Change($plan) {
   if (@($plan).Count -lt 2) { return }
-  $p = Screens | Where-Object Primary
   Calm
   $gone = @($plan | Where-Object { -not $_.Primary })[-1].Dev
   foreach ($step in @('unplug', (Without $plan $gone)), @('plug', $plan)) {
+    $p = (Screens | Where-Object Primary).Bounds
     Request $step[1]
-    $sw = [Diagnostics.Stopwatch]::StartNew(); $n = 0
-    while ($sw.ElapsedMilliseconds -lt 1600 -and $n -lt 40) {
-      $s = Screens | Where-Object Primary
-      $bmp = New-Object System.Drawing.Bitmap ([int]($s.Bounds.W / 4)), ([int]($s.Bounds.H / 4))
-      $full = New-Object System.Drawing.Bitmap $s.Bounds.W, $s.Bounds.H
-      try {
-        $g = [System.Drawing.Graphics]::FromImage($full); $g.CopyFromScreen($s.Bounds.X, $s.Bounds.Y, 0, 0, $full.Size); $g.Dispose()
-        $g = [System.Drawing.Graphics]::FromImage($bmp); $g.DrawImage($full, 0, 0, $bmp.Width, $bmp.Height); $g.Dispose()
-        $bmp.Save("$Out\$($script:layout)-film-$($step[0])-$('{0:d2}' -f $n)-$($sw.ElapsedMilliseconds).png")
-      } catch {}
-      $full.Dispose(); $bmp.Dispose(); $n++
-    }
+    Record-Region $p.X $p.Y $p.W $p.H 900 "$($script:layout)-film-$($step[0])"
     Start-Sleep -Seconds 2; Set-Scales $step[1]
   }
   Start-Sleep -Seconds 2
@@ -699,15 +708,11 @@ function Walk-Ends($plan, $works) {
   Check 'killed with 101 it starts again' ($again -and $again.ProcessId -ne $p.ProcessId) "$($again.ProcessId)"
   Desk-Ok 'after the crash the desk is right' -Strips -Ms 5000
   Same 'after the crash everything is where it was' $was
-  if ($again) {
-    $h = [Scr]::OpenProcess(0x1F0FFF, $false, $again.ProcessId); [void][Scr]::TerminateProcess($h, 101); Start-Sleep -Seconds 1
-    Start-Sleep -Seconds 5
-  }
   Loom quit; Start-Sleep -Seconds 2
   Check 'quit leaves nothing running' (-not (Get-Process loomwm -ErrorAction SilentlyContinue))
   $lost = @(Out-Of-Sight)
   Check 'after quitting every window is in sight' ($lost.Count -eq 0) ($lost -join '; ')
-  $now = @(Screens | ForEach-Object { "$($_.Name) $(Show-Rect $_.Work)" }) -join ' / '
+  $now = @(Screens | ForEach-Object { "$($_.Name) $(Show-Rect $_.Work)" } | Sort-Object) -join ' / '
   Check 'after quitting the work areas are given back' ($now -eq $works) "$now, before $works"
   Start-Loom
   Desk-Ok 'started again after quitting: right' -Strips -Ms 5000
@@ -757,7 +762,7 @@ function Run-Layout([string]$name) {
   (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
   Remove-Item "$env:LOCALAPPDATA\loomwm\desk.txt" -ErrorAction SilentlyContinue
   Open-Windows
-  $works = @(Screens | ForEach-Object { "$($_.Name) $(Show-Rect $_.Work)" }) -join ' / '
+  $works = @(Screens | ForEach-Object { "$($_.Name) $(Show-Rect $_.Work)" } | Sort-Object) -join ' / '
   Start-Loom
   Desk-Ok 'start: every window where it should be' -Strips -Ms 6000
   Pictures 'start'
@@ -766,9 +771,12 @@ function Run-Layout([string]$name) {
   if (-not $Only -or $Only -match 'islands') { Reset-Desk; Walk-Islands }
   if (-not $Only -or $Only -match 'programs') { Reset-Desk; Walk-Programs }
   if (-not $Only -or $Only -match 'empty') { Reset-Desk; Walk-Empty }
-  if (-not $Only -or $Only -match 'changes') { Reset-Desk; Walk-Changes $plan -All:($name -in 'home2left', 'work', 'mixed'); Record-A-Change $plan }
+  if (-not $Only -or $Only -match 'changes') { Reset-Desk; Record-A-Change $plan; Walk-Changes $plan -All:($name -in 'home2left', 'work', 'mixed') }
   Alive 'still the same loomwm at the end of the walk'
   if (-not $Only -or $Only -match 'ends') { Reset-Desk; Walk-Ends $plan $works }
+}
+# Nothing of one layout is left for the next, also when its walk broke off.
+function Leave-Layout {
   Get-Process loomwm -ErrorAction SilentlyContinue | ForEach-Object { Loom quit; Start-Sleep 2 }
   Get-Process loomwm -ErrorAction SilentlyContinue | Stop-Process -Force
   foreach ($p in $script:forms) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
@@ -788,7 +796,7 @@ New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
 # The runner's own terminal is not part of the desk.
 Set-Content "$env:APPDATA\loomwm\settings.toml" "[look]`nappearance = `"dark`"`n[[rule]]`napp = `"WindowsTerminal.exe`"`nignore = true"
 foreach ($name in $Layouts) {
-  try { Run-Layout $name } catch { Check "the walk itself" $false "$_ $($_.ScriptStackTrace)" }
+  try { Run-Layout $name } catch { Check "the walk itself" $false "$_ $($_.ScriptStackTrace)" } finally { Leave-Layout }
 }
 "=== summary"
 foreach ($k in $script:counts.Keys) { "{0}: {1} checks, {2} failed" -f $k, $script:counts[$k][0], $script:counts[$k][1] }

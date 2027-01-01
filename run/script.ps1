@@ -1,2 +1,1 @@
-& ./frames.ps1 -Load 8
-"script exit: $LASTEXITCODE"
+& ./screens.ps1 -Bin . -Out ../out -Layouts mixed 
