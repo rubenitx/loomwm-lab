@@ -1,2 +1,2 @@
-& ./nobody.ps1 
+& ./opening.ps1 
 "script exit: $LASTEXITCODE"
