@@ -50,6 +50,7 @@ static class Births {
     uint style = Framed, ex = App; string first = title; IntPtr owner = IntPtr.Zero; int w = 900, h = 600;
     switch (way) {
       case "on-top-first": ex |= Top; break;
+      case "on-top": ex = Top | Tool; break;
       case "untitled-first": first = ""; break;
       case "tool-first": case "tool-first-quiet": ex = Tool; break;
       case "splash-same-window": style = Popup; w = 420; h = 260; break;
