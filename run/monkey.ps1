@@ -119,7 +119,14 @@ function Invariants {
   if ($o -ne 'nothing') { Fail "after two Esc '$o' is open, front=$(Front)"; Loomc quit | Out-Null; Start-Sleep 2; Start-Loom $null; return }
   $f = [Cert]::GetForegroundWindow()
   if ($f -eq $Z) { Start-Sleep 1; $f = [Cert]::GetForegroundWindow() }
-  if ($f -eq $Z -or [Cert]::Class($f) -eq 'loomwm') { Fail "the keyboard is nowhere: $([Cert]::Class($f)) '$(Front)'" }
+  if ($f -eq $Z -or [Cert]::Class($f) -eq 'loomwm') {
+    Fail "the keyboard is nowhere: $([Cert]::Class($f)) '$(Front)'"
+    (State).lines | Where-Object { $_ -match '^(known|open|[* ] w)' } | ForEach-Object { "    $_" }
+    foreach ($t in 1..5) { Start-Sleep 1; $g = [Cert]::GetForegroundWindow(); "    $t s later: $g $([Cert]::Class($g)) '$([Cert]::Title($g))'" }
+    foreach ($h in @([Cert]::FindWindowW('loomwm', 'loomwm search'), [Cert]::FindWindowW('loomwm', 'loomwm overview'))) { "    $([Cert]::Title($h)) visible $([Cert]::IsWindowVisible($h))" }
+    foreach ($p in Get-Process | Where-Object MainWindowHandle -ne 0) { "    $($p.ProcessName) $($p.Id) $($p.MainWindowHandle) '$($p.MainWindowTitle)' responding $($p.Responding)" }
+    Get-Content "$Out\acts.txt" -Tail 46 | ForEach-Object { "      $_" }
+  }
   $pid_ = @(Running)[0].ProcessId
   if ($pid_) {
     $info = [long[]]::new(9); $info[0] = 72
