@@ -1,1 +1,1 @@
-& ./choices.ps1
+& ./welcome.ps1

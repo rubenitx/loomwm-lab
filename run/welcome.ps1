@@ -61,6 +61,11 @@ Settings "[look]`nappearance = `"dark`"$names"; Start-Sleep -Seconds 2
 [Dpi]::Scale('\\.\DISPLAY1', 200); Start-Sleep -Seconds 4; Walk-Welcome es-200
 Set-DisplayResolution -Width 1280 -Height 720 -Force 2>&1 | Out-Null; Start-Sleep -Seconds 2
 [Dpi]::Scale('\\.\DISPLAY1', 150); Start-Sleep -Seconds 4; Walk-Welcome es-compact
+Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null; Start-Sleep -Seconds 2
+[Dpi]::Scale('\\.\DISPLAY1', 125); Start-Sleep -Seconds 4
+# With motion set to none the story is still told.
+Settings "[look]`nappearance = `"dark`"`nmotion = 0.0$names"; Start-Sleep -Seconds 2
+Loom welcome; Start-Sleep -Milliseconds 1500; & $send '{ENTER}' 100; & $send '{ENTER}' 100; Strip-Shots 310 10 1300 900 3400 s6-still; & $send '{ESC}' 900
 Loom quit; $p.WaitForExit(6000) | Out-Null; "exit: $($p.ExitCode)"
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null; Start-Sleep -Seconds 2
 [Dpi]::Scale('\\.\DISPLAY1', 125); Start-Sleep -Seconds 3
