@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part settings
+& ./slider.ps1 
 "script exit: $LASTEXITCODE"
