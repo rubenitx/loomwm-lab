@@ -32,7 +32,7 @@ public static class Low {
 Add-Type -Namespace Lab -Name Il -MemberDefinition '[DllImport("user32.dll")] public static extern bool ChangeWindowMessageFilter(uint m, uint f);'
 & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /out:pb.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll pb.cs
 function Tell($c) { Set-Content pb.cmd $c; Start-Sleep -Milliseconds 300 }
-function Low($exe, $arg) { "    low $exe -> $([Low]::Run("`"$exe`" $arg", $PWD.Path))"; Start-Sleep -Seconds 3 }
+function Low($exe, $arg) { $line = '"' + $exe + '" ' + $arg; $r = [Low]::Run($line, $PWD.Path); "    low $exe -> $r"; Start-Sleep -Seconds 3 }
 foreach ($pct in 100, 125) {
   Set-Scale $pct
   (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
