@@ -89,6 +89,8 @@ public static class Cert {
 "@
 [void][Cert]::SetProcessDpiAwarenessContext([IntPtr]-4)
 $Z = [IntPtr]::Zero
+# The machines of GitHub may come with this dialog open.
+Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | Stop-Process -Force
 $Bin = (Get-Location).Path
 $Out = (Resolve-Path ../out).Path
 $Toml = "$env:APPDATA\loomwm\settings.toml"
@@ -128,7 +130,7 @@ function Shot([string]$Name) {
   $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $i.Size); $i.Save("$Out\$Name.png"); $g.Dispose(); $i.Dispose()
 }
 function Running { @(Get-CimInstance Win32_Process -Filter "Name='loomwm.exe'" | Where-Object { $_.CommandLine -notmatch '--guardian' }) }
-function Start-Loom([string]$settings = '[look]') {
+function Start-Loom($settings = '[look]') {
   New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
   if ($null -ne $settings) { Set-Content $Toml $settings }
   Start-Process "$Bin\loomwm.exe" -ArgumentList '--log' -RedirectStandardError "$Out\err-$([DateTime]::Now.Ticks).txt" -WorkingDirectory $Bin
