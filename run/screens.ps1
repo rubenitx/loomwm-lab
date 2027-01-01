@@ -764,7 +764,7 @@ function Run-Layout([string]$name) {
   if (-not $Only -or $Only -match 'islands') { Reset-Desk; Walk-Islands }
   if (-not $Only -or $Only -match 'programs') { Reset-Desk; Walk-Programs }
   if (-not $Only -or $Only -match 'empty') { Reset-Desk; Walk-Empty }
-  if (-not $Only -or $Only -match 'changes') { Reset-Desk; Walk-Changes $plan -All:($name -in 'home2left', 'work', 'mixed'); Record-A-Change $plan }
+  if (-not $Only -or $Only -match 'changes') { Reset-Desk; Record-A-Change $plan; Walk-Changes $plan -All:($name -in 'home2left', 'work', 'mixed') }
   Alive 'still the same loomwm at the end of the walk'
   if (-not $Only -or $Only -match 'ends') { Reset-Desk; Walk-Ends $plan $works }
   Get-Process loomwm -ErrorAction SilentlyContinue | ForEach-Object { Loom quit; Start-Sleep 2 }
