@@ -1,2 +1,2 @@
-& ./births.ps1 -Exes new
+& ./places.ps1 
 "script exit: $LASTEXITCODE"

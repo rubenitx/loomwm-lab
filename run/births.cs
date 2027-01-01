@@ -50,6 +50,7 @@ static class Births {
   static void Main(string[] a) {
     way = a[0]; title = a[1]; SetProcessDpiAwarenessContext((IntPtr)(-4)); proc = On;
     var c = new Class { proc = proc, name = "Born", back = (IntPtr)16 }; c.size = (uint)Marshal.SizeOf(c); RegisterClassExW(ref c);
+    if (way == "slow-start") Thread.Sleep(1800);
     uint style = Framed, ex = App; string first = title; IntPtr owner = IntPtr.Zero; int w = 900, h = 600;
     switch (way) {
       case "on-top-first": ex |= Top; break;
