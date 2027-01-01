@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part search
+& ./shell.ps1 
 "script exit: $LASTEXITCODE"
