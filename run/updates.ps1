@@ -107,7 +107,8 @@ About; Shot 'about-didnotstart'; Close-All
 Check 'the folder and the .bad go' (-not (Test-Path "$dir\loomwm.exe.bad") -and -not (Test-Path "$data\update\loomwm.exe")) "$(Get-ChildItem $dir)"
 # The good one.
 Serve 'good'; About; [void](Press-Tap 'Tap.LookNow' 2500); $was = (Running).ProcessId
-[void](Press-Tap 'Tap.Upgrade' 100); Start-Sleep 6; Shot 'island-says-updated'
+[void](Press-Tap 'Tap.Upgrade' 100)
+foreach ($i in 1..12) { Start-Sleep -Milliseconds 500; Shot "updating-$i" }
 $now = @(Running)
 Check 'updated: 0.4.1 runs from its place' ($now.Count -eq 1 -and (Loomc --version) -match '0\.4\.1' -and $now[0].CommandLine -match '--updated') "$($now.CommandLine) $(Loomc --version)"
 Check 'updated: windows where they were' ((Places) -eq $places) (Places)
@@ -137,6 +138,8 @@ Set-DisplayResolution -Width 1280 -Height 720 -Force 2>&1 | Out-Null; Start-Slee
 Set-DisplayResolution -Width 800 -Height 600 -Force 2>&1 | Out-Null; Start-Sleep 3; About; Shot 'about-600'; Loom settings 900; [void](Press-Tap 'Tap.Show { 0: Page.General }' 1200); Shot 'general-600'; Close-All
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null; Start-Sleep 3
 Set-Content $Toml "[look]`nappearance = `"light`""; Start-Sleep 2; About; [void](Press-Tap 'Tap.LookNow' 2500); Shot 'about-porcelain'; Close-All
+Set-Content $Toml "[look]`nappearance = `"dark`""; Start-Sleep 2; About; [void](Press-Tap 'Tap.LookNow' 2500); Shot 'about-obsidian'
+$at = (State).press | Where-Object { $_.Tap -match 'sponsors' } | Select-Object -First 1; if ($at) { Move-To $at.X $at.Y; Start-Sleep -Milliseconds 800; Shot 'about-obsidian-hover' }; Move-To 5 900; Close-All
 Loom quit 2500
 
 # ---------------------------------------------------------------- the real GitHub, from 0.2.9
