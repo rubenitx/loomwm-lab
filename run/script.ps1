@@ -1,2 +1,2 @@
-& ./throw.ps1 -Exes new
+& ./greet.ps1 
 "script exit: $LASTEXITCODE"
