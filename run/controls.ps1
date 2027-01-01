@@ -1,7 +1,7 @@
 # Presses every control of every surface, with the mouse and with Tab and Enter, and opens every surface
 # from every other one, on a real desktop nobody is working on. Needs the probe build (build.sh) and lib.ps1
 # beside it as certify-lib.ps1. Runs the parts named: matrix settings shortcuts keyboard welcome clock search islands.
-param([string[]]$Part = @('matrix', 'settings', 'shortcuts', 'keyboard', 'welcome', 'clock', 'search', 'islands'))
+param([string[]]$Part = @('matrix', 'settings', 'shortcuts', 'keyboard', 'welcome', 'clock', 'search', 'islands'), [int]$From = 0, [int]$To = 999)
 . ./certify-lib.ps1
 $script:bad = 0; $script:good = 0
 function Check([string]$What, [bool]$Ok, $Seen = '') { if ($Ok) { $script:good++ } else { $script:bad++; "FAIL  $What   [$Seen]" } }
@@ -165,6 +165,7 @@ if ($Part -contains 'settings') {
   foreach ($how in 'mouse', 'keys') {
     Loom settings 900; Page-Now 'General'
     $did = Act $how 'Tap.OpenFile'; Start-Sleep -Seconds 3
+    "  after the file button: " + ((Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.ProcessName):$($_.MainWindowTitle)" }) -join ' | ') + " front=" + [Cert]::Class([Cert]::GetForegroundWindow()); Shot "file-$how"
     Check "the file button by $how opens the file" ($did -and (Open-Now) -eq 'nothing' -and (Front) -match 'settings') "$(Open-Now) front=$(Front)"
     Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
   }
@@ -183,7 +184,8 @@ if ($Part -contains 'shortcuts') {
   Loom settings 900; Page-Now 'Shortcuts'
   $records = @((State).tab | Where-Object Tap -match '^Tap\.Record' | ForEach-Object Tap)
   Check 'all the commands are listed' ($records.Count -eq 57) $records.Count
-  foreach ($t in $records) {
+  $some = @($records | Select-Object -Skip $From -First ($To - $From))
+  foreach ($t in $some) {
     $null = $t -match '^Tap\.Record \{ 0: (.*) \}$'; $name = Command-Name $Matches[1]
     $did = By-Mouse $t
     Check "record $name by click" ($did -and (State).hand -match 'recording Option\.Some') (State).hand
@@ -193,12 +195,13 @@ if ($Part -contains 'shortcuts') {
     Check "record $name cleared by Backspace" ((File-Now) -notmatch "ctrl\+alt\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') ((File-Now) -replace "`r?`n", ' | ')
     Set-Content $Toml '[look]'; Start-Sleep -Milliseconds 500
   }
-  foreach ($t in $records) {
+  foreach ($t in $some) {
     $did = By-Keys $t
     $rec = (State).hand -match 'recording Option\.Some'
     Tap 0x1B; Start-Sleep -Milliseconds 300
     Check "record $t by keys, Esc leaves it" ($did -and $rec -and (State).hand -match 'recording Option\.None' -and (Open-Now) -match '^settings') "$did $rec $(Open-Now)"
   }
+  if ($From -eq 0) {
   $find = 'Tap.Record { 0: Command.Search }'
   [void](By-Mouse $find); Chord @(0x11, 0x12) 0x78; Start-Sleep -Milliseconds 700; Tap 0x1B; Start-Sleep -Milliseconds 700
   Chord @(0x11, 0x12) 0x78; Start-Sleep -Milliseconds 900
@@ -214,6 +217,7 @@ if ($Part -contains 'shortcuts') {
   [void](By-Mouse 'Tap.Record { 0: Command.Mosaic }'); [void](By-Mouse 'Tap.Put { path: keys.mod, raw: "ctrl+alt" }')
   Chord @(0x11, 0x12) 0x20; Start-Sleep -Milliseconds 900
   Check 'recording goes on after changing your key' ((Open-Now) -match '^settings' -and (File-Now) -match '"ctrl\+alt\+space"\s*=\s*"mosaic"') "$(Open-Now) $((File-Now) -replace "`r?`n", ' | ')"
+  }
   Ensure-Nothing; Set-Content $Toml '[look]'; Start-Sleep 1
   "shortcuts: $($script:good) ok, $($script:bad) failed so far"
 }
