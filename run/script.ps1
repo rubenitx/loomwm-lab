@@ -1,2 +1,2 @@
-& ./drag.ps1 -Times 500 -Seed 23
+& ./controls.ps1 -Part welcome,clock,search,islands
 "script exit: $LASTEXITCODE"
