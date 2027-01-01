@@ -13,5 +13,15 @@ Loom settings 900; $p = (State).press | Where-Object Tap -match 'Show.*Keyboard'
 $p = (State).press | Where-Object Tap -eq 'Tap.Remap { from: 20, to: 162 }' | Select-Object -First 1; Click $p.X $p.Y; Start-Sleep 1
 Held 'switched on in the settings'
 Tap 0x1B; Start-Sleep 1; Held 'and once they are closed'
+# The wheel turned round, on our own list.
+Set-Content $Toml "[input]`nnatural_scroll = true"; Start-Sleep 1
+Loom settings 900; $p = (State).press | Where-Object Tap -match 'Show.*Shortcuts' | Select-Object -First 1; Click $p.X $p.Y; Start-Sleep 1
+Move-To 960 600; foreach ($i in 1..3) { Wheel -120 }; Start-Sleep 1
+"natural wheel down over our list from the top: $((State).hand -replace '.*(scroll [\d.]+).*', '$1') (turned round it stays at 0)"
+Tap 0x1B; Start-Sleep 1
+Set-Content $Toml "[input]`ndouble_tap = { ctrl = `"search`" }`nremap = { capslock = `"ctrl`" }"; Start-Sleep 1
+function Twice([int]$vk) { Tap $vk 40; Start-Sleep -Milliseconds 60; Tap $vk 40; Start-Sleep -Milliseconds 900; Open-Now }
+"double tap of ctrl: $(Twice 0xA2), again: $(Twice 0xA2)"
+"double tap of the caps that is ctrl: $(Twice 0x14), again: $(Twice 0x14)"
 Loom quit 1500; Stop-Process $forms
 Get-Content "$Out\err-*.txt" | Select-Object -Last 20
