@@ -6,7 +6,7 @@ param([int]$Seed = 1, [double]$Minutes = 5, [int]$Every = 40)
 . ./certify-lib.ps1
 Add-Type -Namespace Cert -Name X -MemberDefinition '[DllImport("user32.dll")] public static extern bool FlashWindow(System.IntPtr h, bool i);'
 $r = New-Object System.Random $Seed
-function R([int]$n) { $r.Next($n) }
+function Roll([int]$n) { $r.Next($n) }
 function Pick($a) { $a[$r.Next($a.Count)] }
 
 # Windows that keep changing their titles, show a dialog when told to, and ask for attention.
@@ -40,8 +40,8 @@ function New-Program {
 }
 function Rule-Text { "`n[[rule]]`napp = `"WindowsTerminal.exe`"`nignore = true`n" }
 function Random-Settings {
-  if ((R 12) -eq 0) { return Pick @('[look', "gap = = 3", "[layout]`ngap = `"wide`"", '') }
-  "[look]`nmotion = $(Pick @('0.0','0.7','1.0','1.6'))`nfocus = `"$(Pick @('thread','aura','off'))`"`nappearance = `"$(Pick @('auto','dark','light'))`"`n[layout]`ngap = $(R 41)`nsolo = $(Pick @('true','false'))`ncentering = `"$(Pick @('never','overflow','always'))`"`n[island]`ntitle = $(Pick @('true','false'))`n[taskbar]`nstyle = `"$(Pick @('default','default','hidden'))`"`n[input]`nnatural_scroll = $(Pick @('true','false'))`n$(Pick @('', 'remap = { capslock = "ctrl" }', 'double_tap = { ctrl = "search" }'))`n" + (Rule-Text)
+  if ((Roll 12) -eq 0) { return Pick @('[look', "gap = = 3", "[layout]`ngap = `"wide`"", '') }
+  "[look]`nmotion = $(Pick @('0.0','0.7','1.0','1.6'))`nfocus = `"$(Pick @('thread','aura','off'))`"`nappearance = `"$(Pick @('auto','dark','light'))`"`n[layout]`ngap = $(Roll 41)`nsolo = $(Pick @('true','false'))`ncentering = `"$(Pick @('never','overflow','always'))`"`n[island]`ntitle = $(Pick @('true','false'))`n[taskbar]`nstyle = `"$(Pick @('default','default','hidden'))`"`n[input]`nnatural_scroll = $(Pick @('true','false'))`n$(Pick @('', 'remap = { capslock = "ctrl" }', 'double_tap = { ctrl = "search" }'))`n" + (Rule-Text)
 }
 $commands = @(Loomc list | Out-Null)
 $chords = @(
@@ -53,10 +53,10 @@ $keys = @(0x1B, 0x1B, 0x1B, 0x0D, 0x09, 0x20, 0x25, 0x26, 0x27, 0x28, 0x08, 0x2E
 function Where-To {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   # The islands and what opens from them more often than chance would.
-  switch (R 5) { 0 { @((R $b.Width), (8 + (R 36))) } 1 { @((420 + (R 1080)), (20 + (R 700))) } 2 { @((1750 + (R 160)), (20 + (R 500))) } default { @((R $b.Width), (R $b.Height)) } }
+  switch (Roll 5) { 0 { @((Roll $b.Width), (8 + (Roll 36))) } 1 { @((420 + (Roll 1080)), (20 + (Roll 700))) } 2 { @((1750 + (Roll 160)), (20 + (Roll 500))) } default { @((Roll $b.Width), (Roll $b.Height)) } }
 }
 function Act {
-  $k = R 100
+  $k = Roll 100
   if ($k -lt 22) { $c = Pick $script:names; if ($c -eq 'quit' -or ($c -eq 'close' -and (Front) -notmatch '^(M|Dialog)')) { $c = 'search' }; Loomc $c | Out-Null; return "loomc $c" }
   if ($k -lt 40) { $c = Pick $chords; Chord $c[0] $c[1]; return "chord $($c[0] -join '+')+$($c[1])" }
   if ($k -lt 52) { $v = Pick $keys; if ($v -eq 0x2E -and (Front) -eq 'loomwm overview') { $v = 0x27 }; Tap $v 8; return "key $v" }
@@ -65,26 +65,26 @@ function Act {
     $p = Where-To; $how = Pick @('click', 'click', 'click', 'double', 'right', 'middle')
     # Nothing of ours quits by chance, and the buttons of the title bars of others are left alone.
     if ($how -eq 'middle' -and (Open-Now) -eq 'overview') { $how = 'click' }
-    if ($how -eq 'middle' -and $p[1] -lt 44 -and (R 3)) { $how = 'click' }
+    if ($how -eq 'middle' -and $p[1] -lt 44 -and (Roll 3)) { $how = 'click' }
     switch ($how) { 'click' { Click $p[0] $p[1] } 'double' { Click $p[0] $p[1]; Button 2; Button 4 } 'right' { Move-To $p[0] $p[1]; Button 8; Button 0x10 } 'middle' { Middle $p[0] $p[1] } }
     return "$how $($p -join ',')"
   }
-  if ($k -lt 73) { $a = Where-To; $b = Where-To; $mod = R 4; Move-To $a[0] $a[1]; if (-not $mod) { Down 0x12 }; Button 2; Move-To (($a[0] + $b[0]) / 2) (($a[1] + $b[1]) / 2); Move-To $b[0] $b[1]; if ((R 5) -eq 0) { Tap 0x1B 8 }; Button 4; if (-not $mod) { Up 0x12 }; return "drag$(if (-not $mod) { ' alt' }) $($a -join ',') -> $($b -join ',')" }
+  if ($k -lt 73) { $a = Where-To; $b = Where-To; $mod = Roll 4; Move-To $a[0] $a[1]; if (-not $mod) { Down 0x12 }; Button 2; Move-To (($a[0] + $b[0]) / 2) (($a[1] + $b[1]) / 2); Move-To $b[0] $b[1]; if ((Roll 5) -eq 0) { Tap 0x1B 8 }; Button 4; if (-not $mod) { Up 0x12 }; return "drag$(if (-not $mod) { ' alt' }) $($a -join ',') -> $($b -join ',')" }
   if ($k -lt 78) { $p = Where-To; Move-To $p[0] $p[1]; $d = Pick @(120, -120, 360); Wheel $d; return "wheel $d at $($p -join ',')" }
   if ($k -lt 80) { New-Program; return 'a program opens' }
-  if ($k -lt 82 -and $procs.Count -gt 1) { $i = R $procs.Count; $x = $procs[$i]; Stop-Process $x.P -ErrorAction SilentlyContinue; $procs.RemoveAt($i); $hung.Remove($x); return "$($x.Name) ends" }
+  if ($k -lt 82 -and $procs.Count -gt 1) { $i = Roll $procs.Count; $x = $procs[$i]; Stop-Process $x.P -ErrorAction SilentlyContinue; $procs.RemoveAt($i); $hung.Remove($x); return "$($x.Name) ends" }
   if ($k -lt 84 -and $procs.Count) { $x = Pick $procs; if ($hung.Contains($x)) { [void][Cert]::NtResumeProcess($x.P.Handle); $hung.Remove($x); return "$($x.Name) answers again" } elseif ($hung.Count -lt 2) { [void][Cert]::NtSuspendProcess($x.P.Handle); [void]$hung.Add($x); return "$($x.Name) hangs" }; return 'nothing' }
   if ($k -lt 86 -and $procs.Count) { $x = Pick $procs; $what = Pick @('dialog', 'flash'); Set-Content "$($x.Flag).$what" 1; return "$($x.Name) $what" }
   if ($k -lt 87 -and $procs.Count) { $x = Pick $procs; if (Test-Path "$($x.Flag).churn") { Remove-Item "$($x.Flag).churn" } else { Set-Content "$($x.Flag).churn" 1 }; return "$($x.Name) title churn" }
   if ($k -lt 90) { $t = Random-Settings; Set-Content $Toml $t; return "settings file: $($t -replace "`r?`n", ' ')" }
-  if ($k -lt 92) { Down 0x12; Tap 0x09 20; if (R 2) { Tap 0x09 20 }; Up 0x12; return 'alt tab' }
+  if ($k -lt 92) { Down 0x12; Tap 0x09 20; if (Roll 2) { Tap 0x09 20 }; Up 0x12; return 'alt tab' }
   if ($k -lt 93) { Tap 0x5B 20; return 'win' }
   if ($k -lt 94) { Chord @(0x5B) 0x44; return 'win d' }
   if ($k -lt 95 -and (Front) -match '^(M\d|Dialog)') { Chord @(0x12) 0x73; return 'alt f4' }
-  if ($k -lt 96 -and (R 3) -eq 0) { $s = Pick @(@(1920, 1080), @(1280, 1024), @(1024, 768), @(1920, 1080)); Set-DisplayResolution -Width $s[0] -Height $s[1] -Force 2>&1 | Out-Null; return "resolution $($s -join 'x')" }
-  if ($k -lt 97 -and (R 6) -eq 0) { Stop-Process -Name explorer -Force; Start-Sleep 3; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }; return 'explorer restarted' }
+  if ($k -lt 96 -and (Roll 3) -eq 0) { $s = Pick @(@(1920, 1080), @(1280, 1024), @(1024, 768), @(1920, 1080)); Set-DisplayResolution -Width $s[0] -Height $s[1] -Force 2>&1 | Out-Null; return "resolution $($s -join 'x')" }
+  if ($k -lt 97 -and (Roll 6) -eq 0) { Stop-Process -Name explorer -Force; Start-Sleep 3; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }; return 'explorer restarted' }
   if ($k -lt 98) { Loomc pause | Out-Null; Start-Sleep -Milliseconds 200; return 'loomc pause' }
-  Start-Sleep -Milliseconds (R 600); 'rest'
+  Start-Sleep -Milliseconds (Roll 600); 'rest'
 }
 function Fail([string]$what) {
   $script:bad++
@@ -157,7 +157,7 @@ while ([DateTime]::Now -lt $until) {
   $script:done++
   $acts.Enqueue("$($script:done) $what"); if ($acts.Count -gt 40) { [void]$acts.Dequeue() }
   [Cert]::Doing = $what
-  Start-Sleep -Milliseconds (10 + (R 90))
+  Start-Sleep -Milliseconds (10 + (Roll 90))
   if ($script:done % 10 -eq 0) { Alive }
   if ($script:done % $Every -eq 0) { Invariants }
   if ($script:bad -ge 12) { break }
