@@ -1,2 +1,1 @@
-& ./e2e.ps1 -Bin . -Out ../out
-"script exit: $LASTEXITCODE"
+& ./screens.ps1 -Layouts home2left -Bin . -Out ../out
