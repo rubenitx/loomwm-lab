@@ -1,2 +1,2 @@
-& ./input.ps1
+& ./launch.ps1 
 "script exit: $LASTEXITCODE"
