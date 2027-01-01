@@ -22,7 +22,7 @@ function Measure-Wakes([scriptblock]$Doing = { Start-Sleep 3 }) {
 }
 function Seats { (State).seats }
 function Layout { (Seats | Sort-Object Space, X | ForEach-Object { "$($_.Space):$($_.Title -replace '^about:blank.*', 'Edge')@$($_.X),$($_.Y)" }) -join ' ' }
-function Astray { @(Seats | Where-Object { $_.Shown -and ([Math]::Abs($_.X - $_.RX) -gt 2 -or [Math]::Abs($_.Y - $_.RY) -gt 2 -or [Math]::Abs($_.W - $_.RW) -gt 2) } | ForEach-Object { "$($_.Title) want $($_.X),$($_.Y) $($_.W) real $($_.RX),$($_.RY) $($_.RW)" }) }
+function Astray { @(Seats | Where-Object { $_.Shown -and $_.X + $_.W -gt 0 -and ([Math]::Abs($_.X - $_.RX) -gt 2 -or [Math]::Abs($_.Y - $_.RY) -gt 2 -or [Math]::Abs($_.W - $_.RW) -gt 2) } | ForEach-Object { "$($_.Title) want $($_.X),$($_.Y) $($_.W) real $($_.RX),$($_.RY) $($_.RW)" }) }
 function Hand-Moves { foreach ($i in 0..99) { Move-To (300 + ($i % 20) * 8) (500 + ($i % 5) * 6); [Cert]::mouse_event(1, 1, 0, 0, $Z) } }
 function Grab {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -56,13 +56,14 @@ foreach ($v in 'old', 'new') {
   $h = [Cert]::FindWindowW([NullString]::Value, 'Gone')
   $x = $s.RX + 150; $y = $s.RY + 14
   Move-To $x $y; Start-Sleep -Milliseconds 700; Button 2
-  foreach ($i in 1..16) { Move-To ($x + 5 * $i) ($y + 3 * $i) }
-  $r = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $r)
-  "$v | 2 in the hand: Gone left $($s.RX) -> $($r[0]), top $($s.RY) -> $($r[1])"
+  $r = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $r); $left = $r[0]; $top = $r[1]
+  foreach ($i in 1..16) { [Cert]::mouse_event(1, 5, 3, 0, $Z); Start-Sleep -Milliseconds 30 }
+  Start-Sleep -Milliseconds 400; [void][Cert]::GetWindowRect($h, $r)
+  "$v | 2 in the hand: Gone left $left -> $($r[0]), top $top -> $($r[1])"
   Stop-Process -Id $gone.Id -Force; Start-Sleep -Milliseconds 500; Button 4; Start-Sleep 2
   "$v | 2 dragged and gone | $(Measure-Wakes)"
   "$v | 2 windows left: $(Layout)"
-  $a = Seats | Where-Object { $_.Shown -and $_.Title -like 'C*' } | Sort-Object X
+  $a = Seats | Where-Object { $_.Shown -and $_.X -ge 0 -and $_.Title -like 'C*' } | Sort-Object X
   $from = $a | Select-Object -Last 1; $to = $a | Select-Object -First 1
   Move-To ($from.RX + 150) ($from.RY + 14); Start-Sleep -Milliseconds 700; Button 2
   foreach ($i in 1..20) { Move-To ([int]($from.RX + 150 + ($to.RX + 100 - $from.RX - 150) * $i / 20)) ([int]($from.RY + 14 + 200 * $i / 20)) }
