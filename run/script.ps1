@@ -101,10 +101,10 @@ Down 0xA0; Wheel -120; Start-Sleep -Milliseconds 900; "shift wheel down: front '
 At 500 600; Clear-Said; Button 2; Button 4; Start-Sleep -Milliseconds 300; "plain click without mod reaches the program: $((Said A.log) + (Said B.log))"
 
 "--- (5) menu bar"
-Focus $note; Tap 0xA4; Start-Sleep -Milliseconds 500; "control, Alt alone opens the menu: $(InMenu $note)"; Tap 0x1B; Tap 0x1B; Start-Sleep -Milliseconds 300
-Focus $note; Down 0xA4; Tap 0x24; Up 0xA4; Start-Sleep -Milliseconds 800; Focus $note; "after Alt+Home (a shortcut of ours): menu=$(InMenu $note)"
-Down 0xA4; Tap 0x25; Up 0xA4; Start-Sleep -Milliseconds 800; "after Alt+Left: front '$(Title)' menu of notepad=$(InMenu $note) menu of front=$(InMenu (Title))"
-Focus $note; $m = Mid $note; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Glide $m[0] $m[1] ($m[0]+30) $m[1]; Button 4; Up 0xA4; Start-Sleep -Milliseconds 800; "after Alt+drag: menu=$(InMenu $note)  down: $(Held)"
+Focus 'ProbeB'; Clear-Said; Tap 0xA4; Start-Sleep -Milliseconds 500; "control, Alt alone: menu=$(InMenu 'ProbeB') log: $(Said B.log)"; Tap 0x1B; Tap 0x1B; Start-Sleep -Milliseconds 300
+Focus 'ProbeB'; Clear-Said; Down 0xA4; Tap 0x24; Up 0xA4; Start-Sleep -Milliseconds 800; "after Alt+Home (a shortcut of ours): front '$(Title)' menu=$(InMenu (Title)) log: $((Said A.log) + (Said B.log))"
+Focus 'ProbeB'; Clear-Said; $m = Mid 'ProbeB'; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Glide $m[0] $m[1] ($m[0]+30) $m[1]; Button 4; Up 0xA4; Start-Sleep -Milliseconds 800; "after Alt+drag: menu=$(InMenu 'ProbeB') log: $((Said A.log) + (Said B.log))  down: $(Held)"
+Focus 'ProbeB'; Clear-Said; $m = Mid 'ProbeB'; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Milliseconds 150; Wheel -120; Start-Sleep -Milliseconds 500; Wheel 120; Start-Sleep -Milliseconds 500; Up 0xA4; Start-Sleep -Milliseconds 500; "after Alt+wheel: menu=$(InMenu 'ProbeB') log: $((Said A.log) + (Said B.log))"
 
 "--- (6) cost with hooks"
 At 960 600

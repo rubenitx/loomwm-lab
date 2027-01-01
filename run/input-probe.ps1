@@ -8,6 +8,8 @@ public class Probe : Form {
   void Say(string s) { File.AppendAllText(log, s + "\r\n"); }
   public Probe(string title, string log, int x, int y) {
     this.log = log; Text = title; KeyPreview = true; StartPosition = FormStartPosition.Manual; Bounds = new Rectangle(x, y, 600, 500);
+    // A menu of the system's own, so that Alt alone would open it.
+    var menu = new MainMenu(); menu.MenuItems.Add("&File").MenuItems.Add("x"); Menu = menu;
     // Started hidden for the sake of its console, which makes Windows ignore the first show.
     Shown += (s, e) => { ShowWindow(Handle, 0); ShowWindow(Handle, 5); };
     MouseWheel += (s, e) => Say("wheel " + e.Delta);
