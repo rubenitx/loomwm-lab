@@ -1,2 +1,2 @@
-& ./guardian.ps1
+& ./input.ps1
 "script exit: $LASTEXITCODE"
