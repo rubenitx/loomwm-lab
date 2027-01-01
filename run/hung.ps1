@@ -1,5 +1,6 @@
 # How long the main loop takes to answer beside programs that do not answer, slow ones, and a busy
 # computer. Needs lib.ps1 beside it as certify-lib.ps1.
+param([switch]$OnlyBusy)
 . ./certify-lib.ps1
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Set-Content "$env:TEMP\cert-full.ps1" @'
@@ -26,6 +27,7 @@ function Battery([string]$case) {
   foreach ($p in @((State).press | Where-Object Tap -match '^Tap\.Window')) { Click $p.X $p.Y; Start-Sleep -Milliseconds 400 }
 }
 function Measure-Case([string]$case, [scriptblock]$during) {
+  if ($OnlyBusy -and $case -notmatch 'busy|nothing') { return }
   [Cert]::Forget()
   & $during
   Start-Sleep 1
@@ -61,12 +63,16 @@ Stop-Process $p; Start-Sleep 1
 $p = Forms 'H1,H2'; Start-Sleep 2
 Measure-Case 'hung from the start of loomwm' { Loom quit 2000; Hang $p; Start-Sleep 6; Start-Loom $null; [Cert]::Forget(); Battery 'hung-at-start'; Wake $p }
 Stop-Process $p; Start-Sleep 1
-$jobs = @()
-foreach ($i in 1..[Environment]::ProcessorCount) { $jobs += Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', 'while(1){}' -PassThru }
-$jobs += Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', '$b = [byte[]]::new(64MB); while(1){ [IO.File]::WriteAllBytes("$env:TEMP\cert-disk", $b) }' -PassThru
-Start-Sleep 4
-Measure-Case 'processor and disk busy' { Battery 'busy' }
-$jobs | Stop-Process
+function Busy {
+  $script:jobs = @()
+  foreach ($i in 1..[Environment]::ProcessorCount) { $script:jobs += Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', 'while(1){}' -PassThru }
+  $script:jobs += Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', '$b = [byte[]]::new(64MB); while(1){ [IO.File]::WriteAllBytes("$env:TEMP\cert-disk", $b) }' -PassThru
+}
+foreach ($round in 1..3) {
+  Measure-Case "busy, starting $round" { [Cert]::Doing = 'jobs starting'; Busy; Start-Sleep 5 }
+  Measure-Case "processor and disk busy $round" { Battery 'busy' }
+  $jobs | Stop-Process; Start-Sleep 3
+}
 [Cert]::Stop()
 Loom quit 2000
 Stop-Process $others

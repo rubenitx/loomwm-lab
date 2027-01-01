@@ -1,2 +1,2 @@
-& ./hung.ps1 
+& ./hung.ps1 -OnlyBusy
 "script exit: $LASTEXITCODE"
