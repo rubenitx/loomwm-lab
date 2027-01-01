@@ -18,7 +18,7 @@ function Presses($like) { @((State).press | Where-Object { $_.Tap -like $like })
 function Cover { Presses '*Status*' | Where-Object { $_.W -ge 26 * $script:K -and $_.W -le 30 * $script:K } | Select-Object -First 1 }
 function Away { Move-To 960 600; Start-Sleep -Milliseconds 900 }
 function Hover { $c = Cover; if ($c) { Move-To $c.X $c.Y; Start-Sleep -Milliseconds 1200 }; $c }
-function Press-Media($which) { $p = Presses "*Media($which)*" | Select-Object -First 1; if ($p) { Click $p.X $p.Y; Start-Sleep -Milliseconds 1500; "pressed $which -> $(Titles)" } else { "NO BUTTON $which" } }
+function Press-Media($which) { $p = Presses "*Media*$which*" | Select-Object -First 1; if ($p) { Click $p.X $p.Y; Start-Sleep -Milliseconds 1500; "pressed $which -> $(Titles)" } else { "NO BUTTON $which" } }
 function Loom-Mem { $p = Get-Process -Id (Running | Select-Object -First 1).ProcessId; "private {0:0.0} MB, handles {1}, threads {2}, cpu {3:0.00} s" -f ($p.PrivateMemorySize64 / 1MB), $p.HandleCount, $p.Threads.Count, $p.TotalProcessorTime.TotalSeconds }
 function Rest($label) { $p = Get-Process -Id (Running | Select-Object -First 1).ProcessId; $a = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh(); "$label : $($p.TotalProcessorTime.TotalMilliseconds - $a) ms of processor in 10 s" }
 function Into-Page($who) {
@@ -77,7 +77,6 @@ Start-Sleep 5; Away; "7 second closed: $(Titles)"; Hover | Out-Null; Top 'm19-on
 
 # Paused: bars at rest, nothing spent, and after 30 s the island goes.
 Hover | Out-Null
-$p = Presses '*Media(Toggle)*' | Select-Object -First 1
 if ((Titles) -match 'playing') { "8 $(Press-Media 'Toggle')" }
 Away; Top 'm20-paused'
 Rest '8 paused, island there'
@@ -100,10 +99,29 @@ foreach ($s in @(@(1280, 720, 150), @(1920, 1080, 200), @(1920, 1080, 125))) {
   [Dpi]::Scale($Screen, $s[2]); Start-Sleep 5
   $script:K = $s[2] / 100; $tag = "$($s[0])-$($s[2])"
   Move-To ($s[0] / 2) ($s[1] / 2); Start-Sleep 1
+  "10 $tag presses: $((State).press | Where-Object { $_.Tap -like '*Status*' } | ForEach-Object { "$($_.X),$($_.Y),$($_.W)" })"
   "10 $tag cover: $(Cover | ConvertTo-Json -Compress) playing: $(Titles)"
   Top "m28-$tag" (100 * $script:K)
   Hover | Out-Null; Top "m29-$tag-hover" (100 * $script:K)
   $c = Cover; if ($c) { Click $c.X $c.Y; Start-Sleep 2; Move-To ($s[0] / 2) ($s[1] / 2); Start-Sleep 1; Shot "m30-$tag-panel"; Tap 0x1B; Start-Sleep 1 }
+}
+# The Media Player of this Windows, with a file made on the spot.
+Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null; [Dpi]::Scale($Screen, 100); $script:K = 1
+Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5; Away
+"11 Edge gone: cover $([bool](Cover))"
+$wav = 'C:\media\Made on the spot.wav'; $rate = 8000; $n = $rate * 120
+$ms = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $ms
+$w.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $w.Write([int](36 + $n * 2)); $w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $w.Write([int]16); $w.Write([int16]1); $w.Write([int16]1); $w.Write([int]$rate); $w.Write([int]($rate * 2)); $w.Write([int16]2); $w.Write([int16]16); $w.Write([Text.Encoding]::ASCII.GetBytes('data')); $w.Write([int]($n * 2))
+foreach ($i in 0..($n - 1)) { $w.Write([int16](3000 * [Math]::Sin($i / 3))) }
+[IO.File]::WriteAllBytes($wav, $ms.ToArray())
+$players = @(Get-AppxPackage *ZuneMusic* | ForEach-Object Name) + @(Get-Item "$env:ProgramFiles\Windows Media Player\wmplayer.exe", "${env:ProgramFiles(x86)}\Windows Media Player\wmplayer.exe" -ErrorAction SilentlyContinue | ForEach-Object FullName)
+"11 players on this machine: $($players -join ', ')"
+$wmp = $players | Where-Object { $_ -like '*wmplayer.exe' } | Select-Object -First 1
+if ($wmp) {
+  Start-Process $wmp -ArgumentList "`"$wav`""; Start-Sleep 12; Away
+  "11 media player: cover $([bool](Cover))"; Shot 'm31-player'
+  Hover | Out-Null; Top 'm32-player-hover'; "11 $(Press-Media 'Toggle')"; Top 'm33-player-paused'; Away
+  Stop-Process -Name wmplayer -Force -ErrorAction SilentlyContinue; Start-Sleep 5; "11 player closed: cover $([bool](Cover))"
 }
 "end $(Loom-Mem)"
 Loomc quit | Out-Null; Start-Sleep 2
