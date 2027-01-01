@@ -1,2 +1,2 @@
-& ./stuck1.ps1 
+& ./caps.ps1 
 "script exit: $LASTEXITCODE"
