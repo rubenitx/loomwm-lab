@@ -1,6 +1,7 @@
 # The settings file is open in another program, as an antivirus has it for an instant, when a setting changes:
 # the change must be in the file a moment later, and live. Open for good, it must be said and not lost here.
 . ./certify-lib.ps1
+Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
 $forms = Forms 'C1,C2'
 function Look { "$((Get-Content $Toml -Raw) -replace "`r?`n", ' | ')" }
