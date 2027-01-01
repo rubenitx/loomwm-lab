@@ -98,26 +98,28 @@ function Round([string]$Name) {
   Put "[island]`n" 2000
 }
 
-if ($Part -eq 'page') {
+if ($Part -eq 'page' -or $Part -eq 'hand') {
 $forms = Forms 'C1,C2'
 Start-Loom '[look]'
 Loom settings 900; "to the page: $(By-Mouse 'Tap.Show { 0: Page.Island }')"; Start-Sleep -Seconds 1; Shot f-page
 Move-To 960 700; foreach ($i in 1..8) { Wheel -120 }; Start-Sleep -Milliseconds 700; Shot f-page-foot
 foreach ($i in 1..12) { Wheel 120 }; Start-Sleep -Milliseconds 700
-"large by mouse: $(By-Mouse 'Tap.Put { path: "island.size", raw: "1.2" }')"; Shot f-page-large
-"hide by mouse: $(By-Mouse 'Tap.Put { path: "island.hide", raw: "true" }')"; Start-Sleep -Seconds 1; Shot f-page-hide
-"glass by keys: $(By-Keys 'Tap.Put { path: "look.material", raw: "\"glass\"" }')"; Shot f-page-glass
-"porcelain: $(By-Mouse 'Tap.Put { path: "look.appearance", raw: "\"light\"" }')"; Start-Sleep -Seconds 1; Shot f-page-light
-"seconds: $(By-Mouse 'Tap.Put { path: "island.seconds", raw: "true" }')"
-"processor: $(By-Mouse 'Tap.Put { path: "island.processor", raw: "true" }')"; Start-Sleep -Seconds 2; Shot f-page-clock
+"large by mouse: $(By-Mouse 'Tap.Put { path: island.size, raw: 1.2 }')"; Shot f-page-large
+"hide by mouse: $(By-Mouse 'Tap.Put { path: island.hide, raw: true }')"; Start-Sleep -Seconds 1; Shot f-page-hide
+"glass by keys: $(By-Keys 'Tap.Put { path: look.material, raw: "glass" }')"; Shot f-page-glass
+"porcelain: $(By-Mouse 'Tap.Put { path: look.appearance, raw: "light" }')"; Start-Sleep -Seconds 1; Shot f-page-light
+"seconds: $(By-Mouse 'Tap.Put { path: island.seconds, raw: true }')"
+"processor: $(By-Mouse 'Tap.Put { path: island.processor, raw: true }')"; Start-Sleep -Seconds 2; Shot f-page-clock
 $busy = 1..3 | ForEach-Object { Start-Job { $e = (Get-Date).AddSeconds(15); while ((Get-Date) -lt $e) {} } }; Start-Sleep -Seconds 9; Top g-busy; $busy | Wait-Job | Remove-Job
 Get-Content $Toml
 Tap 0x1B; Start-Sleep -Seconds 2; Work; Shot f-closed
+if ($Part -eq 'page') {
 "--- scales"
 . ./scale.ps1
 foreach ($pc in 125, 150, 200) { [Dpi]::Scale('\\.\DISPLAY1', $pc); Start-Sleep -Seconds 3; Round "s$pc" }
 Set-DisplayResolution -Width 1280 -Height 720 -Force 2>&1 | Out-Null; [Dpi]::Scale('\\.\DISPLAY1', 150); Start-Sleep -Seconds 3; Round 's720p150'
 Put "[island]`nsize = 1.6`n" 2500; "720p150 1.6: $(Work)"; Loom settings 1200; [void](By-Mouse 'Tap.Show { 0: Page.Island }'); Start-Sleep -Seconds 1; Bars 's720p150-huge-page'; Tap 0x1B
+}
 }
 
 if ($Part -eq 'screens') {

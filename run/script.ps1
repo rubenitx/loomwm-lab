@@ -1,2 +1,2 @@
-& ./islands.ps1 page
+& ./islands.ps1 hand
 "script exit: $LASTEXITCODE"
