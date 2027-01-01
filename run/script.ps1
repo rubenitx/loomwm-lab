@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part keyboard
+& ./icons.ps1 
 "script exit: $LASTEXITCODE"
