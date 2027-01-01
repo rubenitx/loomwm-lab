@@ -27,7 +27,7 @@ $flags = '--no-first-run', '--no-default-browser-check', '--disable-features=msE
 Set-Content hello.ps1 @'
 $Host.UI.RawUI.WindowTitle = 'loomwm'
 $e = [char]27
-Write-Host "`n$e[38;2;255;200;115m  loomwm$e[0m  $e[90m0.2.0$e[0m`n"
+Write-Host "`n$e[38;2;255;200;115m  loomwm$e[0m  $e[90m0.3.0$e[0m`n"
 foreach ($l in @(@('core', 'the strip, pure arithmetic'), @('win', 'Windows, called from Blood'), @('glass', 'springs, light and layout'), @('app', 'islands and stage'), @('cli', 'loomc'))) { Write-Host ("  $e[38;2;139;178;255m{0,-8}$e[0m {1}" -f $l[0], $l[1]) }
 Write-Host "`n$e[90m  PS ~\loomwm>$e[0m " -NoNewline; Start-Sleep 900
 '@
