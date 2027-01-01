@@ -13,7 +13,6 @@ Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', (Resolve-Path forms.ps1).Path, '-N', '2' -WorkingDirectory $PWD; Start-Sleep -Seconds 4
 Set-Content max.ps1 'Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.Form; $f.Text="Max"; $f.Size=New-Object System.Drawing.Size 1500,900; $f.WindowState="Maximized"; [System.Windows.Forms.Application]::Run($f)'
 Set-Content late.ps1 'Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.Form; $f.Text="Late"; $f.Size=New-Object System.Drawing.Size 500,400; $t=New-Object System.Windows.Forms.Timer; $t.Interval=180; $t.Add_Tick({ $t.Stop(); $f.SetBounds(200,150,1300,700) }); $f.Add_Shown({ $t.Start() }); [System.Windows.Forms.Application]::Run($f)'
-$p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandardError ../out/err.txt; Start-Sleep -Seconds 4; Loom focus-first; Start-Sleep -Milliseconds 700
 function Settle($label, [scriptblock]$open) {
   $had = [Wt]::All(); & $open; $h = [IntPtr]::Zero; $sw = [Diagnostics.Stopwatch]::StartNew(); while ($h -eq [IntPtr]::Zero -and $sw.ElapsedMilliseconds -lt 15000) { foreach ($x in [Wt]::All()) { if (-not $had.Contains($x)) { $h = $x; break } }; Start-Sleep -Milliseconds 4 }
   if ($h -eq [IntPtr]::Zero) { "$label never appeared"; return }
@@ -21,14 +20,20 @@ function Settle($label, [scriptblock]$open) {
   "{0,-20} settled after {1,5} ms | {2}" -f $label, ($seen[-1] -split ':')[0], ($seen -join '  ')
   [void][Wt]::PostMessageW($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 1500
 }
+foreach ($exe in 'old','new') {
+"======== $exe"
+Copy-Item "$exe.exe" loomwm.exe -Force
+$p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandardError ../out/err.txt; Start-Sleep -Seconds 4; Loom focus-first; Start-Sleep -Milliseconds 700
 foreach ($round in 1..2) {
   Settle 'Settings of Windows' { Start-Process 'ms-settings:' }
   Settle 'notepad' { Start-Process notepad }
-  Settle 'a maximised one' { Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', 'max.ps1' }
-  Settle 'one that moves late' { Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', 'late.ps1' }
+  Settle 'a maximised one' { Start-Process pwsh -ArgumentList '-NoProfile', '-File', 'max.ps1' -NoNewWindow }
+  Settle 'one that moves late' { Start-Process pwsh -ArgumentList '-NoProfile', '-File', 'late.ps1' -NoNewWindow }
   Settle 'explorer' { Start-Process explorer C:\Windows }
   Settle 'calculator' { Start-Process calc }
   Settle 'task manager' { Start-Process taskmgr }
 }
 & ./loomc.exe state | ForEach-Object { "  $_" }
 Loom quit; $p.WaitForExit(6000) | Out-Null; "exit: $($p.ExitCode)"; Get-Content ../out/err.txt | Where-Object { $_ -notmatch '^command' } | Select-Object -First 10
+Start-Sleep -Seconds 1
+}
