@@ -22,7 +22,7 @@ function Edge-Of([string]$what) {
 }
 & "$Bin\loomc.exe" state | Select-String 'Kind'
 Loom focus-first 1500
-foreach ($round in 1..2) { foreach ($i in 1..4) { foreach ($ms in 300, 1200) { Start-Sleep -Milliseconds $ms; Edge-Of "+$ms" }; Shot "edge-$round-$i"; Loom focus-right 300 }; Loom focus-first 1200 }
+foreach ($round in 1..2) { foreach ($i in 1..4) { foreach ($ms in 40, 60, 100, 200, 900) { Start-Sleep -Milliseconds $ms; Edge-Of "+$ms" }; Shot "edge-$round-$i"; Loomc focus-right | Out-Null }; Loom focus-first 1200 }
 # Coming back to it with a click, as its program sees it.
 foreach ($s in (State).seats | Where-Object Kind -eq 'Tiled') { $x = [int]($s.X + $s.W / 2); if ($x -gt 0 -and $x -lt 1920) { Click $x 300; Start-Sleep -Milliseconds 1200; Edge-Of 'click' } }
 Loom quit 1500; Stop-Process $forms; Get-Process Wave, notepad -ErrorAction SilentlyContinue | Stop-Process -Force
