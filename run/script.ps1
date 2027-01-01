@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts mixed -Only drags
+& ./controls.ps1 -Part matrix,settings
+"script exit: $LASTEXITCODE"
