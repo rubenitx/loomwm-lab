@@ -117,6 +117,17 @@ Loom clock; Start-Sleep -Milliseconds 600; $was = Open; Click ([System.Windows.F
 Check 'the button of the settings under the clock opens them' ($was -and (Open) -and (Front) -eq 'loomwm search') "$was $(Open) $(Front)"; Loom settings
 Loom search; [System.Windows.Forms.SendKeys]::SendWait('loomwm settings'); Start-Sleep -Milliseconds 600; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 1200; Shot 'settings-from-search'
 Check 'and so does looking for them' ((Open) -and (Front) -eq 'loomwm search') "$(Open) $(Front)"; if (Open) { [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }; Start-Sleep -Milliseconds 900
+Loom search; $other = Start-Process notepad -PassThru; Start-Sleep -Seconds 3
+Check 'another program taking the keyboard folds the search' (-not (Open) -and (Front) -ne 'loomwm search') "$(Open) $(Front)"; if (Open) { Loom search }
+Stop-Process -Id $other.Id -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1
+$mid = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width
+Click 30 26; Start-Sleep -Milliseconds 900; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900
+# One move of the pointer, as a touch screen gives: the click still acts on what is under it.
+Click ($mid - 78) 26; Start-Sleep -Milliseconds 900
+Check 'one click on the clock opens its panel, coming from the mark' ([bool]((& "$Bin\loomc.exe" state) -match '^open clock')) (& "$Bin\loomc.exe" state | Select-String '^open'); if (Open) { Loom clock }
+Loom pause; Click ($mid - 78) 26; Start-Sleep -Milliseconds 900; Click ($mid - 49) 47; Start-Sleep -Milliseconds 1200
+Check 'paused, the button of the settings under the clock still opens them' ((& "$Bin\loomc.exe" state) -match '^open settings.*paused') (& "$Bin\loomc.exe" state | Select-String '^open')
+if (Open) { Loom settings }; Loom pause; Start-Sleep -Seconds 1
 
 'anything in any order'
 $all = & "$Bin\loomc.exe" list | ForEach-Object { ($_ -split ' ')[0] } | Where-Object { $_ -notin 'quit', 'close', 'pause', 'reload', 'welcome' }
