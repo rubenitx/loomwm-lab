@@ -4,7 +4,7 @@ param([string[]]$Exes = @('old', 'new'))
 . ./certify-lib.ps1
 Add-Type -Namespace S -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(long p); [DllImport("user32.dll")] public static extern System.IntPtr GetAncestor(System.IntPtr h, uint f);'
 & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /out:births.exe births.cs
-$ways = 'plain', 'cloaked-short', 'cloaked-long', 'cloaked-before', 'on-top-first', 'untitled-first', 'tool-first', 'hidden-first', 'splash-same-window', 'disabled-first', 'faded-in', 'fixed-size', 'frameless', 'frameless-bare', 'frameless-see-through', 'frameless-resizable', 'owned-by-hidden', 'owned-by-hidden-plain'
+$ways = 'plain', 'cloaked-short', 'cloaked-long', 'cloaked-before', 'on-top-first', 'untitled-first', 'tool-first', 'hidden-first', 'splash-same-window', 'disabled-first', 'faded-in', 'fixed-size', 'frameless', 'frameless-bare', 'frameless-see-through', 'frameless-resizable', 'owned-by-hidden', 'owned-by-hidden-plain', 'full-at-birth', 'hides-to-full'
 function Under($h) { $r = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $r); $x = [int](($r[0] + $r[2]) / 2); $y = [int](($r[1] + $r[3]) / 2); [S.W]::GetAncestor([S.W]::WindowFromPoint(([long]$y -shl 32) -bor [long][uint32]$x), 2) -eq $h }
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
@@ -15,7 +15,8 @@ foreach ($exe in $Exes) {
     Loom workspace-2 500; $name = "Born $way"
     $p = Start-Process ./births.exe -ArgumentList $way, "`"$name`"" -PassThru; Start-Sleep -Milliseconds 6500
     $h = [Cert]::FindWindowW('Born', $name); $seat = @((State).seats | Where-Object Title -eq $name)[0]
-    $seen = Under $h; $front = [Cert]::GetForegroundWindow() -eq $h; $icon = [bool]@((State).press | Where-Object Tap -match "Window \{ 0: $h \}").Count
+    $r = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $r); $right = $way -notmatch 'full' -or ($seat.Kind -eq 'Fullscreen' -and ($r -join ',') -eq '0,0,1920,1080')
+    $seen = (Under $h) -and $right; $front = [Cert]::GetForegroundWindow() -eq $h; $icon = [bool]@((State).press | Where-Object Tap -match "Window \{ 0: $h \}").Count
     Loom workspace-1 900; $elsewhere = Under $h; $r = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $r); $gone = -not ($r[0] -lt 1900 -and $r[2] -gt 20 -and $r[1] -lt 1060 -and $r[3] -gt 20)
     $then = @((State).lines | Where-Object { $_ -match [regex]::Escape($name) }) -join ' / '
     Loom workspace-2 900; $back = Under $h

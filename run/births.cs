@@ -21,6 +21,7 @@ static class Births {
   [DllImport("user32.dll")] static extern bool KillTimer(IntPtr h, IntPtr id);
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
   [DllImport("user32.dll")] static extern void PostQuitMessage(int c);
+  [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
   const uint Framed = 0x00CF0000, Popup = 0x80000000, App = 0x40000, Tool = 0x80, Top = 8, Layered = 0x80000;
   static string way, title; static IntPtr win; static Proc proc;
@@ -42,6 +43,8 @@ static class Births {
     else if (way == "hidden-first") { ShowWindow(win, 5); SetForegroundWindow(win); }
     else if (way == "splash-same-window") { SetWindowLongPtrW(win, -16, (IntPtr)(long)(Framed | 0x10000000)); SetWindowPos(win, IntPtr.Zero, 200, 160, 900, 600, 0x24); }
     else if (way == "disabled-first") EnableWindow(win, true);
+    // As Notepad++ goes to full screen: it hides, takes its frame off and comes back as big as the monitor.
+    else if (way == "hides-to-full") { ShowWindow(win, 0); SetWindowLongPtrW(win, -16, (IntPtr)(long)Popup); SetWindowPos(win, IntPtr.Zero, 0, 0, GetSystemMetrics(0), GetSystemMetrics(1), 0x24); ShowWindow(win, 5); SetForegroundWindow(win); }
     else if (way == "faded-in") SetLayeredWindowAttributes(win, 0, 255, 2);
   }
   static void Main(string[] a) {
@@ -61,9 +64,11 @@ static class Births {
       case "owned-by-hidden": owner = CreateWindowExW(0, "Born", "", Popup, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); break;
       case "owned-by-hidden-plain": ex = 0; owner = CreateWindowExW(0, "Born", "", Popup, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); break;
       case "fixed-size": style = 0x00CA0000; break;
+      case "full-at-birth": style = Popup; break;
       case "faded-in": ex |= Layered; break;
     }
-    win = CreateWindowExW(ex, "Born", first, style, 220, 180, w, h, owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+    bool full = way == "full-at-birth"; if (full) { w = GetSystemMetrics(0); h = GetSystemMetrics(1); }
+    win = CreateWindowExW(ex, "Born", first, style, full ? 0 : 220, full ? 0 : 180, w, h, owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
     if (way == "faded-in") SetLayeredWindowAttributes(win, 0, 1, 2);
     if (way.StartsWith("cloaked-before")) Cloak(true);
     if (way == "disabled-first") EnableWindow(win, false);
