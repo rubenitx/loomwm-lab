@@ -19,15 +19,15 @@ foreach ($exe in 'old', 'new') {
       if ((Front) -ne $w) { $miss.click++; $trail += "click $w -> $(Front)" }
     }
     foreach ($w in 'C1', 'C5') {
-      Loom settings 700
-      $p = @((State).press | Where-Object Tap -match '^Tap\.Window'); $p = if ($w -eq 'C1') { $p[0] } else { $p[-1] }
+      Loom clock 700
+      $p = @((State).press | Where-Object Tap -match '^Tap\.Window'); if (-not $p) { $miss.icon++; $trail += 'no icons'; continue }; $p = if ($w -eq 'C1') { $p[0] } else { $p[-1] }
       $want = if ($p.Tap -match '0: (\d+)') { [Cert]::Title([IntPtr][long]$Matches[1]) }
       Click $p.X $p.Y; Start-Sleep -Milliseconds 700
       if ((Front) -ne $want) { $miss.icon++; $trail += "icon $want -> $(Front)" }
     }
     $was = Front; Loom search 500; Tap 0x1B; Start-Sleep -Milliseconds 400; if ((Front) -ne $was) { $miss.esc++; $trail += "esc $was -> $(Front)" }
     $was = Front; Loom overview 900; Tap 0x1B; Start-Sleep -Milliseconds 700; if ((Front) -ne $was) { $miss.esc++; $trail += "overview esc $was -> $(Front)" }
-    $was = Front; Loom search 500; Type-It 'settings'; Tap 0x0D; Start-Sleep -Milliseconds 700
+    $was = Front; Loom search 500; Type-It 'loomwm settings'; Tap 0x0D; Start-Sleep -Milliseconds 700
     if ((Open-Now) -notmatch '^settings' -or (Front) -ne 'loomwm search') { $miss.action++; $trail += "settings from the search -> $(Open-Now) $(Front)" }
     Tap 0x1B; Start-Sleep -Milliseconds 500; if ((Front) -ne $was) { $miss.esc++; $trail += "settings esc $was -> $(Front)" }
   }
