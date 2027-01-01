@@ -1,23 +1,18 @@
 . ./head.ps1
-Install '7zip', 'keepassxc', 'vlc', 'gimp', 'libreoffice-fresh', 'dbeaver'
-$seven = "$env:ProgramFiles\7-Zip\7zFM.exe"
-$kee = "$env:ProgramFiles\KeePassXC\KeePassXC.exe"
-$vlc = "$env:ProgramFiles\VideoLAN\VLC\vlc.exe"
-$gimp = (Get-ChildItem "$env:ProgramFiles\GIMP*\bin\gimp*.exe", "$env:LOCALAPPDATA\Programs\GIMP*\bin\gimp*.exe" -ErrorAction SilentlyContinue | Where-Object Name -match '^gimp(-[\d.]+)?\.exe$' | Select-Object -First 1).FullName
-$office = "$env:ProgramFiles\LibreOffice\program\soffice.exe"
-$beaver = (Get-ChildItem "$env:ProgramFiles\DBeaver\dbeaver.exe", "$env:LOCALAPPDATA\DBeaver\dbeaver.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
-$py = (Get-Command pythonw.exe -ErrorAction SilentlyContinue).Source
-New-Item -ItemType Directory -Force "$env:APPDATA\vlc" | Out-Null; Set-Content "$env:APPDATA\vlc\vlcrc" "[qt]`nqt-privacy-ask=0`nqt-updates-notif=0"
-foreach ($e in $seven, $kee, $vlc, $gimp, $office, $beaver, $py) { if ($e -and (Test-Path $e)) { "$e $((Get-Item $e).VersionInfo.ProductVersion)" } else { "missing: $e" } }
+Install 'libreoffice-fresh', 'dbeaver', 'notepadplusplus'
+$office = "$env:ProgramFiles\LibreOffice\program\soffice.exe"; $npp = "$env:ProgramFiles\Notepad++\notepad++.exe"
+$beaver = "$env:ProgramFiles\DBeaver\dbeaver.exe"
+New-Item -ItemType Directory -Force C:\loom | Out-Null; Set-Content C:\loom\a.txt 'hola'
 Bench {
-  App '7zip' '7zFM' { Start-Process $seven } '.' -extra { param($h) Dialog 7zip 7zFM 'options dialog' $h '%to' }
-  if (Test-Path $kee) { App 'KeePassXC' 'KeePassXC' { Start-Process $kee } 'KeePassXC' -extra { param($h) Start-Sleep 2; Dialog KeePassXC KeePassXC 'open dialog' $h '^o' } }
-  if (Test-Path $vlc) { App 'VLC' 'vlc' { Start-Process $vlc } 'VLC' -extra { param($h) Dialog VLC vlc 'open dialog' $h '^o'; Dialog VLC vlc 'preferences' $h '^p'; Full VLC $h 0 '{F11}' } }
-  if ($gimp) { $gp = (Get-Item $gimp).BaseName; App 'GIMP' $gp { Start-Process $gimp } 'GNU Image|GIMP' -patience 180000 -extra { param($h) Start-Sleep 8; Dialog GIMP $gp 'new image dialog' $h '^n'; Dialog GIMP $gp 'open dialog' $h '^o' } }
-  if (Test-Path $office) {
-    App 'LibreOffice' 'soffice,soffice.bin' { Start-Process $office -ArgumentList '--nologo' } 'LibreOffice' -patience 180000 -noabuse -extra { param($h) Start-Sleep 4 }
-    App 'Writer' 'soffice,soffice.bin' { Start-Process $office -ArgumentList '--writer', '--norestore' } 'Writer' -patience 180000 -extra { param($h) Start-Sleep 5; Dialog Writer 'soffice,soffice.bin' 'find dialog' $h '^h'; Dialog Writer 'soffice,soffice.bin' 'open dialog' $h '^o'; Belongs Writer 'soffice,soffice.bin' 'menu' $h { Keys '%f' 500 } { Keys '{ESC}{ESC}' } -nokeys; Full Writer $h 0 '^+j' }
-  }
-  if ($beaver) { App 'DBeaver' 'dbeaver,javaw,java' { Start-Process $beaver -ArgumentList '-nl', 'en' } 'DBeaver' -patience 180000 -extra { param($h) Start-Sleep 10; Wins 'dbeaver,javaw,java' | ForEach-Object { Show-Win $_ }; Keys '{ESC}' 1000; Dialog DBeaver 'dbeaver,javaw,java' 'preferences' $h '%wp' } }
-  if ($py) { App 'IDLE' 'pythonw' { Start-Process $py -ArgumentList '-m', 'idlelib' } 'IDLE' -extra { param($h) Start-Sleep 2; Dialog IDLE pythonw 'open dialog' $h '^o'; Dialog IDLE pythonw 'settings dialog' $h '%on' } }
+  App 'Writer' 'soffice,soffice.bin' { Start-Process $office -ArgumentList '--writer', '--norestore' } 'Writer' -patience 180000 -noabuse -extra { param($h) Start-Sleep 5; Full Writer $h 0 '^+j' }
+  App 'Notepad++' 'notepad++' { Start-Process $npp -ArgumentList '-multiInst', '-nosession', 'C:\loom\a.txt' } 'Notepad\+\+' -noabuse -extra { param($h) Full 'Notepad++' $h 0 '{F11}' }
+  "-------- DBeaver"
+  Start-Process $beaver -ArgumentList '-nl', 'en'; Start-Sleep 45; Wins 'dbeaver,javaw,java' | ForEach-Object { Show-Win $_ }; & ./loomc.exe state; Save-Shot "dbeaver-$($script:Scale).png"
+  $m = @(Wins 'dbeaver,javaw,java' | Where-Object { $_.Owner -eq 0 -and $_.Title -match 'DBeaver' -and ($_.Style -band 0x00C40000) })[0]
+  if ($m) { P1 DBeaver ([pscustomobject]@{ H = $m.H; Settled = 0; Path = 'measured late' }); Abuse DBeaver $m.H; Shut DBeaver $m.H }
+  Get-Process dbeaver, javaw, java -ErrorAction SilentlyContinue | Stop-Process -Force
+  "-------- calc"; Start-Process calc; Start-Sleep 8; Get-Process *calc* -ErrorAction SilentlyContinue | ForEach-Object { "    $($_.Name) $($_.MainWindowTitle)" }; Wins 'ApplicationFrameHost,CalculatorApp,win32calc' | ForEach-Object { Show-Win $_ }
+  $c = @(Wins 'ApplicationFrameHost,CalculatorApp,win32calc' | Where-Object Title -match 'Calc')[0]; if ($c) { P1 Calculator ([pscustomobject]@{ H = $c.H; Settled = 0; Path = 'measured late' }); Shut Calculator $c.H }
+  Get-Process *calc* -ErrorAction SilentlyContinue | Stop-Process -Force
+  App 'Explorer' 'explorer' { Start-Process explorer C:\Windows } 'Windows' -noabuse -extra { param($h) Start-Sleep 2; Focus-Win $h; Keys '{DOWN}' 500; Dialog Explorer explorer 'properties' $h '%{ENTER}' }
 }
