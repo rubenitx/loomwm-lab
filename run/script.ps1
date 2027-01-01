@@ -1,2 +1,2 @@
-& ./clicks.ps1 
+& ./stuck.ps1 
 "script exit: $LASTEXITCODE"
