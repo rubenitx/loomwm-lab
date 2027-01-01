@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts home2right,home3,workmiddle,home1
+& ./screens.ps1 -Bin . -Out ../out -Layouts home3 -Only drags,ends
+& ./screens.ps1 -Bin . -Out ../out -Layouts workmiddle,home1

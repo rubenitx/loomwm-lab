@@ -271,7 +271,11 @@ function Request($plan) {
 function Set-Scales($plan) {
   foreach ($m in $plan) {
     $s = Screen-Named $script:dev[$m.Dev]
-    if ($s -and [Math]::Abs($s.Scale * 100 - $m.Scale) -gt 1) { [void][Dpi]::Scale($script:dev[$m.Dev], $m.Scale); Start-Sleep -Milliseconds 700 }
+    if ($s -and [Math]::Abs($s.Scale * 100 - $m.Scale) -gt 1) {
+      # The virtual driver sometimes answers nonsense; Arrange asks again and says if it did not take.
+      try { [void][Dpi]::Scale($script:dev[$m.Dev], $m.Scale) } catch { "  note  [$($script:layout)] scale of $($m.Dev): $_" | Out-Host }
+      Start-Sleep -Milliseconds 700
+    }
   }
 }
 function Is-So($plan) {
@@ -446,7 +450,7 @@ function Walk-Drags {
         } else { $x = $to.Work.X + [int]($to.Work.W / 2); $y = $to.Work.Y + [int]($to.Work.H / 2) }
         Drag $t $x $y -Alt:($how -eq 'alt')
         Desk-Ok "drag $tag by $how" -Strips
-        Check "drag $tag by $how lands on that monitor" ((Own $t) -eq $to.Name) "$t on $(Own $t)"
+        Check "drag $tag by $how lands on that monitor" ((Own $t) -eq $to.Name) "$t on $(Own $t), let go at $x,$y, window $(Show-Rect (Frame (Handle $t)))"
       }
       # Floating across, then back to its column.
       if (Go-To $from.Name) {
@@ -708,7 +712,7 @@ function Walk-Ends($plan, $works) {
   Check 'quit leaves nothing running' (-not (Get-Process loomwm -ErrorAction SilentlyContinue))
   $lost = @(Out-Of-Sight)
   Check 'after quitting every window is in sight' ($lost.Count -eq 0) ($lost -join '; ')
-  $now = @(Screens | ForEach-Object { "$($_.Name) $(Show-Rect $_.Work)" }) -join ' / '
+  $now = @(Screens | ForEach-Object { "$($_.Name) $(Show-Rect $_.Work)" } | Sort-Object) -join ' / '
   Check 'after quitting the work areas are given back' ($now -eq $works) "$now, before $works"
   Start-Loom
   Desk-Ok 'started again after quitting: right' -Strips -Ms 5000
@@ -758,7 +762,7 @@ function Run-Layout([string]$name) {
   (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
   Remove-Item "$env:LOCALAPPDATA\loomwm\desk.txt" -ErrorAction SilentlyContinue
   Open-Windows
-  $works = @(Screens | ForEach-Object { "$($_.Name) $(Show-Rect $_.Work)" }) -join ' / '
+  $works = @(Screens | ForEach-Object { "$($_.Name) $(Show-Rect $_.Work)" } | Sort-Object) -join ' / '
   Start-Loom
   Desk-Ok 'start: every window where it should be' -Strips -Ms 6000
   Pictures 'start'
@@ -770,6 +774,9 @@ function Run-Layout([string]$name) {
   if (-not $Only -or $Only -match 'changes') { Reset-Desk; Record-A-Change $plan; Walk-Changes $plan -All:($name -in 'home2left', 'work', 'mixed') }
   Alive 'still the same loomwm at the end of the walk'
   if (-not $Only -or $Only -match 'ends') { Reset-Desk; Walk-Ends $plan $works }
+}
+# Nothing of one layout is left for the next, also when its walk broke off.
+function Leave-Layout {
   Get-Process loomwm -ErrorAction SilentlyContinue | ForEach-Object { Loom quit; Start-Sleep 2 }
   Get-Process loomwm -ErrorAction SilentlyContinue | Stop-Process -Force
   foreach ($p in $script:forms) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
@@ -789,7 +796,7 @@ New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
 # The runner's own terminal is not part of the desk.
 Set-Content "$env:APPDATA\loomwm\settings.toml" "[look]`nappearance = `"dark`"`n[[rule]]`napp = `"WindowsTerminal.exe`"`nignore = true"
 foreach ($name in $Layouts) {
-  try { Run-Layout $name } catch { Check "the walk itself" $false "$_ $($_.ScriptStackTrace)" }
+  try { Run-Layout $name } catch { Check "the walk itself" $false "$_ $($_.ScriptStackTrace)" } finally { Leave-Layout }
 }
 "=== summary"
 foreach ($k in $script:counts.Keys) { "{0}: {1} checks, {2} failed" -f $k, $script:counts[$k][0], $script:counts[$k][1] }
