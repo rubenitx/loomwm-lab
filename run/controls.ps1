@@ -402,7 +402,7 @@ if ($Part -contains 'islands') {
   function Id($p) { if ($p.Tap -match '0: (\d+)') { [long]$Matches[1] } }
   foreach ($p in Icons) {
     Click $p.X $p.Y; Start-Sleep -Milliseconds 800
-    Check "icon click gives it the keyboard" ([Cert]::GetForegroundWindow() -eq [IntPtr](Id $p)) "$(Front)"
+    Check "icon click gives it the keyboard" ([Cert]::GetForegroundWindow() -eq [IntPtr](Id $p)) "$(Front), wanted '$([Cert]::Title([IntPtr](Id $p)))' $([Cert]::Class([IntPtr](Id $p))) visible $([Cert]::IsWindowVisible([IntPtr](Id $p))) iconic $([Cert]::IsIconic([IntPtr](Id $p)))"
     Move-To $p.X $p.Y; Start-Sleep -Milliseconds 300
   }
   Loom move-to-workspace-2 900; Loom workspace-1 900

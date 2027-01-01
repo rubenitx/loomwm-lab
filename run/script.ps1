@@ -1,2 +1,2 @@
-& ./icons.ps1 
+& ./controls.ps1 -Part search,islands
 "script exit: $LASTEXITCODE"
