@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Loom page</title>
+<body style="font:20px sans-serif"><p>w: popup. p: picture in picture.</p><video id="v" muted width="320"></video>
+<canvas id="c" width="320" height="180" style="display:none"></canvas>
+<script>
+const x = c.getContext('2d'); let n = 0; setInterval(() => { x.fillStyle = 'teal'; x.fillRect(0, 0, 320, 180); x.fillStyle = 'white'; x.fillText(n++, 20, 40) }, 200)
+v.srcObject = c.captureStream(5); v.play()
+onkeydown = ev => { if (ev.code === 'KeyW') window.open('popup.html', '_blank', 'width=420,height=320,left=200,top=200'); if (ev.code === 'KeyP') v.requestPictureInPicture() }
+</script>
