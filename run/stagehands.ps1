@@ -15,7 +15,7 @@ Add-Type -Namespace Lab -Name P -MemberDefinition '[DllImport("user32.dll", Char
 $r = [IntPtr]::Zero; [void][Lab.P]::SendMessageTimeoutW([IntPtr]0xffff, 0x1A, [IntPtr]::Zero, 'ImmersiveColorSet', 2, 2000, [ref]$r)
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideIcons 1 -Type DWord
 Stop-Process -Name ServerManager -Force -ErrorAction SilentlyContinue
-$d = [Lab.U]::FindWindowW([NullString]::Value, 'System Properties'); if ($d -ne [IntPtr]::Zero) { [void][Lab.U]::PostMessageW($d, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+Get-Process SystemProperties* -ErrorAction SilentlyContinue | Stop-Process -Force
 Stop-Process -Name explorer -Force; Start-Sleep -Seconds 4; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 4 }
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
 New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
