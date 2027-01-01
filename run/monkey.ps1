@@ -156,10 +156,12 @@ Start-Loom ('[look]' + (Rule-Text))
 $script:names = @(Loomc list | ForEach-Object { ($_ -split ' ')[0] })
 [Cert]::Start()
 $until = [DateTime]::Now.AddMinutes($Minutes)
+$began = [DateTime]::Now
 "seed $Seed, $Minutes minutes"
 while ([DateTime]::Now -lt $until) {
   $what = Act
   $script:done++
+  Add-Content "$Out\acts.txt" ("{0:n1}s {1} {2}" -f ([DateTime]::Now - $began).TotalSeconds, $script:done, $what)
   $acts.Enqueue("$($script:done) $what"); if ($acts.Count -gt 40) { [void]$acts.Dequeue() }
   [Cert]::Doing = $what
   Start-Sleep -Milliseconds (10 + (Roll 90))
