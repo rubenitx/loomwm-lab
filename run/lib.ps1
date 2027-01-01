@@ -42,3 +42,25 @@ function Loom([string]$Name) {
   else { [void][Lab.U]::PostMessageW($h, 0x8002, [IntPtr]$i, [IntPtr]::Zero) }
 }
 function Front { $s = New-Object System.Text.StringBuilder 200; [void][Lab.U]::GetWindowTextW([Lab.U]::GetForegroundWindow(), $s, 200); "front: $s" }
+# Adds virtual monitors: Add-Monitors '1920x1080','2560x1440'
+function Add-Monitors([string[]]$Sizes) {
+  $ProgressPreference = 'SilentlyContinue'
+  $t = Join-Path $env:TEMP 'vdd'; New-Item -ItemType Directory -Force $t, C:\VirtualDisplayDriver | Out-Null
+  Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip' -OutFile "$t\v.zip"
+  Invoke-WebRequest 'https://github.com/nefarius/nefcon/releases/download/v1.21.1/nefcon_v1.21.1.zip' -OutFile "$t\n.zip"
+  Expand-Archive "$t\v.zip" "$t\v" -Force; Expand-Archive "$t\n.zip" "$t\n" -Force
+  $res = ($Sizes | ForEach-Object { $w, $h = $_ -split 'x'; "<resolution><width>$w</width><height>$h</height><refresh_rate>60</refresh_rate></resolution>" }) -join ''
+  $xml = "<?xml version='1.0' encoding='utf-8'?><vdd_settings><monitors><count>$($Sizes.Count)</count></monitors><gpu><friendlyname>default</friendlyname></gpu><global><g_refresh_rate>60</g_refresh_rate></global><resolutions>$res</resolutions></vdd_settings>"
+  Set-Content C:\VirtualDisplayDriver\vdd_settings.xml $xml
+  $inf = Get-ChildItem "$t\v" -Recurse -Filter *.inf | Select-Object -First 1
+  $cat = Get-ChildItem "$t\v" -Recurse -Filter *.cat | Select-Object -First 1
+  $sig = Get-AuthenticodeSignature $cat.FullName
+  if ($sig.SignerCertificate) { $c = "$t\v.cer"; [IO.File]::WriteAllBytes($c, $sig.SignerCertificate.RawData); certutil -addstore -f TrustedPublisher $c | Out-Null; certutil -addstore -f Root $c | Out-Null }
+  $nef = Get-ChildItem "$t\n" -Recurse -Filter nefconw.exe | Where-Object FullName -match 'x64' | Select-Object -First 1
+  if (-not $nef) { $nef = Get-ChildItem "$t\n" -Recurse -Filter nefconc.exe | Where-Object FullName -match 'x64' | Select-Object -First 1 }
+  & $nef.FullName --create-device-node --class-name Display --class-guid '4D36E968-E325-11CE-BFC1-08002BE10318' --hardware-id 'Root\MttVDD' 2>&1 | Out-Host
+  & $nef.FullName --install-driver --inf-path $inf.FullName 2>&1 | Out-Host
+  Start-Sleep -Seconds 4
+  DisplaySwitch.exe /extend; Start-Sleep -Seconds 3
+}
+function Show-Screens { [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { "screen $($_.DeviceName) $($_.Bounds) primary=$($_.Primary)" } }

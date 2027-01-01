@@ -1,16 +1,14 @@
 . ./lib.ps1
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
-(New-Object -ComObject Shell.Application).MinimizeAll()
-Start-Process notepad; Start-Sleep -Milliseconds 400; Start-Process explorer C:\Windows; Start-Process explorer C:\Users; Start-Process mspaint -ErrorAction SilentlyContinue
-Start-Sleep -Seconds 4
+Add-Monitors '1920x1080'
+Get-PnpDevice -Class Display | Format-Table -AutoSize | Out-String
+Show-Screens
+Start-Process notepad; Start-Sleep -Milliseconds 400; Start-Process explorer C:\Windows; Start-Process mspaint
+Start-Sleep -Seconds 3
 $p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandardError ../out/err.txt
 Start-Sleep -Milliseconds 2500
-Loom move-to-workspace-2; Start-Sleep -Milliseconds 600
-Loom overview; Record-Region 0 0 1920 1080 700 o
-Save-Shot over.png
-Loom focus-up; Start-Sleep -Milliseconds 700; Save-Shot over2.png
-Loom overview; Record-Region 0 0 1920 1080 700 c
-Save-Shot back.png; Front
+Save-Shot m1.png
+Loom monitor-next; Start-Sleep -Milliseconds 300; Loom move-to-monitor-next; Start-Sleep -Milliseconds 900; Save-Shot m2.png
 Loom dump; Start-Sleep -Milliseconds 300; Show-Usage $p 'after'
 Loom quit
 $p.WaitForExit(5000) | Out-Null
