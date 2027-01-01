@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts mixed 
+& ./controls.ps1 -Part shortcuts,keyboard
+"script exit: $LASTEXITCODE"
