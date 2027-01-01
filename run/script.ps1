@@ -1,2 +1,1 @@
-& ./glow.ps1 
-"script exit: $LASTEXITCODE"
+& ./screens.ps1 -Bin . -Out ../out -Layouts mixed 
