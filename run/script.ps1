@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part shortcuts -From 0 -To 29
+& ./controls.ps1 -Part matrix
 "script exit: $LASTEXITCODE"
