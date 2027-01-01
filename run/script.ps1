@@ -1,5 +1,6 @@
 # Bench for keyboard and mouse (I1-I7). Needs input-probe.ps1 beside it, and a loomwm built with
-# remap capslock=ctrl, natural_scroll, double_tap ctrl=search (and --plain for no settings).
+# remap capslock=ctrl, natural_scroll, double_tap ctrl=search (--plain: no settings; --other:
+# mod=win, remap ctrl=shift). Settings are not read from a file yet: pass them in app/main.blood.
 . ./lib.ps1
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
@@ -35,9 +36,9 @@ function Title { $s = New-Object System.Text.StringBuilder 200; [void][Lab.U]::G
 function Said($log) { if (Test-Path $log) { Get-Content $log } }
 function Clear-Said { Remove-Item A.log, B.log -ErrorAction SilentlyContinue }
 function InMenu($title) { $id = 0; $t = $N::GetWindowThreadProcessId((Win $title), [ref]$id); $g = [int[]]::new(18); $g[0] = 72; [void]$N::GetGUIThreadInfo($t, $g); ($g[1] -band 4) -ne 0 }
-function Start-Loom([switch]$Plain) {
-  $a = @('--log'); if ($Plain) { $a += '--plain' }
-  $script:p = Start-Process ./loomwm.exe -ArgumentList $a -PassThru -RedirectStandardError ../out/err.txt
+function Start-Loom($how) {
+  $a = @('--log'); if ($how) { $a += $how }
+  $script:p = Start-Process ./loomwm.exe -ArgumentList $a -PassThru -NoNewWindow -RedirectStandardError ../out/err.txt
   Start-Sleep -Milliseconds 3500
 }
 function Stop-Loom { Loom quit; if (-not $script:p.WaitForExit(5000)) { "DID NOT QUIT"; $script:p.Kill() }; "exit: $($script:p.ExitCode)"; Get-Content ../out/err.txt }
@@ -48,9 +49,19 @@ foreach ($w in @(@('ProbeA', 'A.log', 100), @('ProbeB', 'B.log', 900))) { Start-
 Start-Sleep 6
 $note = 'note.txt - Notepad'
 
+function Cost($label) {
+  At 960 600
+  $m = @(); $k = @(); 1..5 | % { $m += $N::Moves(3000); $k += $N::Keys(2000) }
+  $m = $m | Sort-Object; $k = $k | Sort-Object
+  $cpu = ''
+  if ($script:p -and -not $script:p.HasExited) {
+    $script:p.Refresh(); $c = $script:p.TotalProcessorTime.TotalMilliseconds; [void]$N::Moves(20000); Start-Sleep -Milliseconds 500; $script:p.Refresh()
+    $cpu = ", loomwm cpu for 20000 moves $($script:p.TotalProcessorTime.TotalMilliseconds - $c) ms"
+  }
+  "{0}: moves {1:n0} us, keys {2:n0} us (median of 5 runs, per injected event){3}" -f $label, $m[2], $k[2], $cpu
+}
 "--- baseline cost without loomwm"
-At 960 600
-"moves {0:n1} us, keys {1:n1} us (per injected event)" -f $N::Moves(5000), $N::Keys(3000)
+Cost 'no loomwm'
 
 Start-Loom
 "--- (1) Caps Lock as Ctrl"
@@ -79,6 +90,7 @@ Focus 'ProbeA'; Start-Sleep -Milliseconds 600; $m = Mid 'ProbeA'; At $m[0] $m[1]
 
 "--- (4) mod drag"
 Start-Sleep 1; Show 'ProbeA'; Show 'ProbeB'
+Focus $note; Loom move-to-workspace-3; Start-Sleep 1; Loom workspace-1; Start-Sleep 1; Focus 'ProbeA'; Start-Sleep 1; "now: $(Show 'ProbeA') | $(Show 'ProbeB')"
 Clear-Said; $m = Mid 'ProbeA'; $b = Mid 'ProbeB'; At $m[0] $m[1]
 Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Loom dump; Start-Sleep -Milliseconds 300; Glide $m[0] $m[1] ($b[0]+150) $b[1]; Start-Sleep -Milliseconds 100; "tiled, mid-drag: $(Show 'ProbeA')"; Button 4; Up 0xA4; Start-Sleep 1
 Loom dump; Start-Sleep -Milliseconds 300; "tiled, dropped to the right of B: $(Show 'ProbeA') | $(Show 'ProbeB')"
@@ -101,15 +113,14 @@ Down 0xA0; Wheel -120; Start-Sleep -Milliseconds 900; "shift wheel down: front '
 At 500 600; Clear-Said; Button 2; Button 4; Start-Sleep -Milliseconds 300; "plain click without mod reaches the program: $((Said A.log) + (Said B.log))"
 
 "--- (5) menu bar"
+Loom workspace-1; Start-Sleep 1
 Focus 'ProbeB'; Clear-Said; Tap 0xA4; Start-Sleep -Milliseconds 500; "control, Alt alone: menu=$(InMenu 'ProbeB') log: $(Said B.log)"; Tap 0x1B; Tap 0x1B; Start-Sleep -Milliseconds 300
 Focus 'ProbeB'; Clear-Said; Down 0xA4; Tap 0x24; Up 0xA4; Start-Sleep -Milliseconds 800; "after Alt+Home (a shortcut of ours): front '$(Title)' menu=$(InMenu (Title)) log: $((Said A.log) + (Said B.log))"
 Focus 'ProbeB'; Clear-Said; $m = Mid 'ProbeB'; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Glide $m[0] $m[1] ($m[0]+30) $m[1]; Button 4; Up 0xA4; Start-Sleep -Milliseconds 800; "after Alt+drag: menu=$(InMenu 'ProbeB') log: $((Said A.log) + (Said B.log))  down: $(Held)"
 Focus 'ProbeB'; Clear-Said; $m = Mid 'ProbeB'; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Milliseconds 150; Wheel -120; Start-Sleep -Milliseconds 500; Wheel 120; Start-Sleep -Milliseconds 500; Up 0xA4; Start-Sleep -Milliseconds 500; "after Alt+wheel: menu=$(InMenu 'ProbeB') log: $((Said A.log) + (Said B.log))"
 
 "--- (6) cost with hooks"
-At 960 600
-"keyboard hook only (remap): moves {0:n1} us, keys {1:n1} us" -f $N::Moves(5000), $N::Keys(3000)
-Down 0xA4; Start-Sleep -Milliseconds 200; "alt held, both hooks: moves {0:n1} us, keys {1:n1} us" -f $N::Moves(5000), $N::Keys(3000); Up 0xA4
+Cost 'remap + natural_scroll (both hooks)'
 Start-Sleep 2; $p.Refresh(); $c = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh(); "cpu at rest over 10 s: $($p.TotalProcessorTime.TotalMilliseconds - $c) ms"
 Show-Usage $p 'with everything'
 Loom dump; Start-Sleep -Milliseconds 300
@@ -127,9 +138,23 @@ Stop-Loom
 "after quit with Caps still held, down: $(Held)"; Up 0x14; "released: $(Held)"
 
 "--- (3b) wheel, no settings"
-Start-Loom -Plain
+Start-Loom --plain
 Focus 'ProbeA'; Start-Sleep -Milliseconds 600; $m = Mid 'ProbeA'; At $m[0] $m[1]; Clear-Said
 1..5 | % { Wheel 120 }; 1..2 | % { Wheel -40 }; Start-Sleep -Milliseconds 400
 "probe got: $((Said A.log | ? { $_ -like 'wheel*' }) -join ' ')"
-At 960 600; "plain loomwm: moves {0:n1} us, keys {1:n1} us" -f $N::Moves(5000), $N::Keys(3000)
+Cost 'loomwm, no hooks'
+Down 0xA4; Start-Sleep -Milliseconds 200; Cost 'loomwm, mod held (mouse hook only)'; Up 0xA4
+Stop-Loom
+"--- AltGr on a Spanish layout; mod=win; ctrl remapped to shift"
+Add-Type -Namespace Lab -Name K -MemberDefinition @"
+[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr LoadKeyboardLayoutW(string id, uint flags);
+"@
+$es = [Lab.K]::LoadKeyboardLayoutW('0000040a', 1)
+Start-Loom --other
+Focus $note; Start-Sleep 1; [void][Lab.U]::PostMessageW((Win $note), 0x50, [IntPtr]::Zero, $es); Start-Sleep 1
+Down 0xA2; "left Ctrl held, down: $(Held)"; Up 0xA2; "released: $(Held)"
+Tap 0x23; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Down 0xA5; "AltGr held, down: $(Held)"; Tap 0x32; Up 0xA5; Start-Sleep -Milliseconds 300; "released: $(Held)"
+Set-Clipboard 'nothing'; [void]$N::SetForegroundWindow((Win $note)); [System.Windows.Forms.SendKeys]::SendWait('^a'); Start-Sleep -Milliseconds 200; [System.Windows.Forms.SendKeys]::SendWait('^c'); Start-Sleep -Milliseconds 300
+"last line after AltGr+2: '$((Get-Clipboard) | Select-Object -Last 1)'"
+Focus $note; $m = Mid $note; Show $note; At $m[0] $m[1]; Down 0x5B; Start-Sleep -Milliseconds 150; Button 2; Glide $m[0] $m[1] ($m[0]+60) ($m[1]+40); Button 4; Up 0x5B; Start-Sleep 1; "after Win+drag: $(Show $note) front '$(Title)' down: $(Held)"
 Stop-Loom
