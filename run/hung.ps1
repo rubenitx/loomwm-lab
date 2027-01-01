@@ -27,7 +27,7 @@ function Battery([string]$case) {
   foreach ($p in @((State).press | Where-Object Tap -match '^Tap\.Window')) { Click $p.X $p.Y; Start-Sleep -Milliseconds 400 }
 }
 function Measure-Case([string]$case, [scriptblock]$during) {
-  if ($OnlyBusy -and $case -notmatch 'busy|nothing') { return }
+  if ($OnlyBusy -and $case -notmatch 'busy|nothing|settings') { return }
   [Cert]::Forget()
   & $during
   Start-Sleep 1
@@ -63,6 +63,8 @@ Stop-Process $p; Start-Sleep 1
 $p = Forms 'H1,H2'; Start-Sleep 2
 Measure-Case 'hung from the start of loomwm' { Loom quit 2000; Hang $p; Start-Sleep 6; Start-Loom $null; [Cert]::Forget(); Battery 'hung-at-start'; Wake $p }
 Stop-Process $p; Start-Sleep 1
+$kinds = [ordered]@{ 'taskbar hidden' = "[taskbar]`nstyle = `"hidden`""; 'taskbar back' = '[look]'; 'natural scroll' = "[input]`nnatural_scroll = true"; 'a remap' = "[input]`nremap = { capslock = `"ctrl`" }"; 'a double tap' = "[input]`ndouble_tap = { ctrl = `"search`" }"; 'none of those' = '[look]'; 'gap' = "[layout]`ngap = 30"; 'light' = "[look]`nappearance = `"light`""; 'usual' = '[look]'; 'another key' = "[keys]`nmod = `"ctrl+alt`""; 'usual again' = '[look]'; 'a rule' = "[[rule]]`napp = `"powershell.exe`"`nfloating = true"; 'no rule' = '[look]' }
+foreach ($k in $kinds.Keys) { Measure-Case "settings: $k" { [Cert]::Doing = $k; Set-Content $Toml $kinds[$k]; Start-Sleep 2 } }
 function Busy {
   $script:jobs = @()
   foreach ($i in 1..[Environment]::ProcessorCount) { $script:jobs += Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', 'while(1){}' -PassThru }
