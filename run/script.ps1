@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part matrix
+& ./stuck.ps1 
 "script exit: $LASTEXITCODE"
