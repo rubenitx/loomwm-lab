@@ -33,6 +33,9 @@ Add-Type -Namespace Lab -Name Il -MemberDefinition '[DllImport("user32.dll")] pu
 & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /out:pb.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll pb.cs
 function Tell($c) { Set-Content pb.cmd $c; Start-Sleep -Milliseconds 300 }
 function Low($exe, $arg) { $line = '"' + $exe + '" ' + $arg; $r = [Low]::Run($line, $PWD.Path); "    low $exe -> $r"; Start-Sleep -Seconds 3 }
+# The navigation keys of the keyboard are extended ones.
+function Down($vk) { [Lab.M]::keybd_event($vk, 0, [int]($vk -ge 0x21 -and $vk -le 0x28), [IntPtr]::Zero); Start-Sleep -Milliseconds 30 }
+function Up($vk) { [Lab.M]::keybd_event($vk, 0, 2 + [int]($vk -ge 0x21 -and $vk -le 0x28), [IntPtr]::Zero); Start-Sleep -Milliseconds 30 }
 foreach ($pct in 100, 125) {
   Set-Scale $pct
   (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
