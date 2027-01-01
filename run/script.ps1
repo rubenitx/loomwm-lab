@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts home3 
+& ./monkey.ps1 -Seed 71 -Minutes 5
+"script exit: $LASTEXITCODE"
