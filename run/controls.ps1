@@ -7,6 +7,14 @@ $script:bad = 0; $script:good = 0
 function Check([string]$What, [bool]$Ok, $Seen = '') { [Cert]::Doing = "after $What"; if ($Ok) { $script:good++ } else { $script:bad++; "FAIL  $What   [$Seen]" } }
 function File-Now { "$(Get-Content $Toml -Raw)" }
 function Has([string]$Path, [string]$Raw) { $k = $Path.Split('.')[-1]; (File-Now) -match ('(?m)^\s*"?' + $k + '"?\s*=\s*' + [regex]::Escape($Raw) + '\s*(#.*)?$') }
+# The file is written by another thread: a slow disk makes it late, which is said, and is not the same as lost.
+function Becomes([scriptblock]$Test, [string]$What) {
+  $w = [System.Diagnostics.Stopwatch]::StartNew(); $ok = [bool](& $Test)
+  while (-not $ok -and $w.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 25; $ok = [bool](& $Test) }
+  if ($ok -and $w.ElapsedMilliseconds -gt 60) { $script:late += "$What $($w.ElapsedMilliseconds) ms" }
+  $ok
+}
+$script:late = @()
 function Nothing-Open { foreach ($i in 1..4) { if ((Open-Now) -match '^nothing') { return $true }; Tap 0x1B; Start-Sleep -Milliseconds 700 }; (Open-Now) -match '^nothing' }
 function Ensure-Nothing { if (-not (Nothing-Open)) { "STUCK open: $(Open-Now) front=$(Front)"; Shot "stuck-$([DateTime]::Now.Ticks)"; Loom quit 1500; Start-Loom $null } }
 function Find-Press([string]$Tap) { (State).press | Where-Object { $_.Tap -eq $Tap } | Select-Object -First 1 }
@@ -190,9 +198,9 @@ if ($Part -contains 'shortcuts') {
     $did = By-Mouse $t
     Check "record $name by click" ($did -and (State).hand -match 'recording Option\.Some') (State).hand
     Down 0x11; Down 0x12; Tap 0x78; Up 0x12; Up 0x11; Start-Sleep -Milliseconds 700
-    Check "record $name takes the keys" ((File-Now) -match "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') "$((State).hand) $((File-Now) -replace "`r?`n", ' | ')"
+    Check "record $name takes the keys" ((Becomes { (File-Now) -match "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" } "recorded $name") -and (State).hand -match 'recording Option\.None') "$((State).hand) $((File-Now) -replace "`r?`n", ' | ')"
     [void](By-Mouse $t); Tap 0x08; Start-Sleep -Milliseconds 700
-    Check "record $name cleared by Backspace" ((File-Now) -notmatch "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') ((File-Now) -replace "`r?`n", ' | ')
+    Check "record $name cleared by Backspace" ((Becomes { (File-Now) -notmatch "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" } "cleared $name") -and (State).hand -match 'recording Option\.None') ((File-Now) -replace "`r?`n", ' | ')
     Set-Content $Toml '[look]'; Start-Sleep -Milliseconds 500
   }
   foreach ($t in $some) {
@@ -237,9 +245,9 @@ if ($Part -contains 'keyboard') {
     $did = By-Mouse $t
     Check "key $vk picked by click" ($did -and (State).hand -match "picking $vk$") (State).hand
     Tap 0x74; Start-Sleep -Milliseconds 600
-    Check "key $vk acts as F5" ((File-Now) -match 'remap' -and (State).hand -match 'picking 0$') ((File-Now) -replace "`r?`n", ' | ')
+    Check "key $vk acts as F5" ((Becomes { (File-Now) -match 'remap' } "key $vk as F5") -and (State).hand -match 'picking 0$') ((File-Now) -replace "`r?`n", ' | ')
     $did = By-Mouse "Tap.Remap { from: $vk, to: 0 }"
-    Check "key $vk gets its own back" ($did -and (File-Now) -notmatch 'f5') "$did $((File-Now) -replace "`r?`n", ' | ')"
+    Check "key $vk gets its own back" ($did -and (Becomes { (File-Now) -notmatch 'f5' } "key $vk back")) "$did $((File-Now) -replace "`r?`n", ' | ')"
     if ($i++ % 7 -eq 0) {
       $did = By-Keys $t; $on = (State).hand -match "picking $vk$"; Tap 0x1B; Start-Sleep -Milliseconds 300
       Check "key $vk picked by keys, Esc leaves it" ($did -and $on -and (State).hand -match 'picking 0$' -and (Open-Now) -match '^settings') "$did $on $(Open-Now)"
@@ -457,6 +465,7 @@ if ($Part -contains 'islands') {
 }
 
 "TOTAL: $($script:good) ok, $($script:bad) failed"
+if ($script:late) { "late in the file: $($script:late -join " | ")" }
 [Cert]::Report('answers while pressing everything')
 [Cert]::Worst(25)
 [Cert]::Stop()
