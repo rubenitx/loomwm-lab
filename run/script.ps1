@@ -17,24 +17,24 @@ Add-Type -Namespace Lab -Name In -UsingNamespace System.Diagnostics -MemberDefin
 public static double Moves(int n) { var w = Stopwatch.StartNew(); for (int i = 0; i < n; i++) mouse_event(1, (i & 1) == 0 ? 1 : -1, 0, 0, System.IntPtr.Zero); return w.Elapsed.TotalMilliseconds * 1000 / n; }
 public static double Keys(int n) { var w = Stopwatch.StartNew(); for (int i = 0; i < n; i++) { keybd_event(0x87, 0, 0, System.IntPtr.Zero); keybd_event(0x87, 0, 2, System.IntPtr.Zero); } return w.Elapsed.TotalMilliseconds * 1000 / (2 * n); }
 "@
-$I = [Lab.In]; $z = [IntPtr]::Zero
-function Down($vk) { $ext = if ($vk -in 0xA3,0xA5,0x25,0x26,0x27,0x28,0x5B) {1} else {0}; $I::keybd_event($vk, 0, $ext, $z); Start-Sleep -Milliseconds 30 }
-function Up($vk) { $ext = if ($vk -in 0xA3,0xA5,0x25,0x26,0x27,0x28,0x5B) {1} else {0}; $I::keybd_event($vk, 0, 2 -bor $ext, $z); Start-Sleep -Milliseconds 30 }
+$N = [Lab.In]; $z = [IntPtr]::Zero
+function Down($vk) { $ext = if ($vk -in 0xA3,0xA5,0x25,0x26,0x27,0x28,0x5B) {1} else {0}; $N::keybd_event($vk, 0, $ext, $z); Start-Sleep -Milliseconds 30 }
+function Up($vk) { $ext = if ($vk -in 0xA3,0xA5,0x25,0x26,0x27,0x28,0x5B) {1} else {0}; $N::keybd_event($vk, 0, 2 -bor $ext, $z); Start-Sleep -Milliseconds 30 }
 function Tap($vk) { Down $vk; Up $vk }
-function Held { $h = @(); foreach ($k in 0xA0,0xA1,0xA2,0xA3,0xA4,0xA5,0x5B,0x5C,0x14) { if ($I::GetAsyncKeyState($k) -band 0x8000) { $h += '0x{0:X2}' -f $k } }; if ($h) { $h -join ',' } else { 'none' } }
-function Button($flag) { $I::mouse_event($flag, 0, 0, 0, $z); Start-Sleep -Milliseconds 60 }
-function Wheel($d) { $I::mouse_event(0x0800, 0, 0, $d, $z); Start-Sleep -Milliseconds 60 }
-function At($x, $y) { [void]$I::SetCursorPos($x, $y); Start-Sleep -Milliseconds 60 }
+function Held { $h = @(); foreach ($k in 0xA0,0xA1,0xA2,0xA3,0xA4,0xA5,0x5B,0x5C,0x14) { if ($N::GetAsyncKeyState($k) -band 0x8000) { $h += '0x{0:X2}' -f $k } }; if ($h) { $h -join ',' } else { 'none' } }
+function Button($flag) { $N::mouse_event($flag, 0, 0, 0, $z); Start-Sleep -Milliseconds 60 }
+function Wheel($d) { $N::mouse_event(0x0800, 0, 0, $d, $z); Start-Sleep -Milliseconds 60 }
+function At($x, $y) { [void]$N::SetCursorPos($x, $y); Start-Sleep -Milliseconds 60 }
 function Glide($x1, $y1, $x2, $y2) { foreach ($i in 1..10) { At ($x1 + ($x2 - $x1) * $i / 10) ($y1 + ($y2 - $y1) * $i / 10) } }
 function Win($title) { [Lab.U]::FindWindowW([NullString]::Value, $title) }
-function Rect($title) { $r = [int[]]::new(4); [void]$I::GetWindowRect((Win $title), $r); $r }
+function Rect($title) { $r = [int[]]::new(4); [void]$N::GetWindowRect((Win $title), $r); $r }
 function Show($title) { $r = Rect $title; "$title at $($r[0]),$($r[1]) $($r[2]-$r[0])x$($r[3]-$r[1])" }
 function Mid($title) { $r = Rect $title; @([int](($r[0]+$r[2])/2), [int](($r[1]+$r[3])/2)) }
-function Focus($title) { Tap 0xE8; [void]$I::SetForegroundWindow((Win $title)); Start-Sleep -Milliseconds 400 }
+function Focus($title) { Tap 0xE8; [void]$N::SetForegroundWindow((Win $title)); Start-Sleep -Milliseconds 400 }
 function Title { $s = New-Object System.Text.StringBuilder 200; [void][Lab.U]::GetWindowTextW([Lab.U]::GetForegroundWindow(), $s, 200); "$s" }
 function Said($log) { if (Test-Path $log) { Get-Content $log } }
 function Clear-Said { Remove-Item A.log, B.log -ErrorAction SilentlyContinue }
-function InMenu($title) { $id = 0; $t = $I::GetWindowThreadProcessId((Win $title), [ref]$id); $g = [int[]]::new(18); $g[0] = 72; [void]$I::GetGUIThreadInfo($t, $g); ($g[1] -band 4) -ne 0 }
+function InMenu($title) { $id = 0; $t = $N::GetWindowThreadProcessId((Win $title), [ref]$id); $g = [int[]]::new(18); $g[0] = 72; [void]$N::GetGUIThreadInfo($t, $g); ($g[1] -band 4) -ne 0 }
 function Start-Loom([switch]$Plain) {
   $a = @('--log'); if ($Plain) { $a += '--plain' }
   $script:p = Start-Process ./loomwm.exe -ArgumentList $a -PassThru -RedirectStandardError ../out/err.txt
@@ -50,7 +50,7 @@ $note = 'note.txt - Notepad'
 
 "--- baseline cost without loomwm"
 At 960 600
-"moves {0:n1} us, keys {1:n1} us (per injected event)" -f $I::Moves(5000), $I::Keys(3000)
+"moves {0:n1} us, keys {1:n1} us (per injected event)" -f $N::Moves(5000), $N::Keys(3000)
 
 Start-Loom
 "--- (1) Caps Lock as Ctrl"
@@ -74,7 +74,7 @@ Tap 0xA2; At 500 450; Button 2; Button 4; Tap 0xA2; Start-Sleep -Milliseconds 70
 
 "--- (3) wheel, natural_scroll on"
 Focus 'ProbeA'; Start-Sleep -Milliseconds 600; $m = Mid 'ProbeA'; At $m[0] $m[1]; Clear-Said
-1..5 | % { Wheel 120 }; 1..2 | % { Wheel -40 }; $I::mouse_event(0x1000, 0, 0, 120, $z); Start-Sleep -Milliseconds 400
+1..5 | % { Wheel 120 }; 1..2 | % { Wheel -40 }; $N::mouse_event(0x1000, 0, 0, 120, $z); Start-Sleep -Milliseconds 400
 "probe got: $((Said A.log | ? { $_ -like 'wheel*' }) -join ' ')"
 
 "--- (4) mod drag"
@@ -108,8 +108,8 @@ Focus $note; $m = Mid $note; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Millisecond
 
 "--- (6) cost with hooks"
 At 960 600
-"keyboard hook only (remap): moves {0:n1} us, keys {1:n1} us" -f $I::Moves(5000), $I::Keys(3000)
-Down 0xA4; Start-Sleep -Milliseconds 200; "alt held, both hooks: moves {0:n1} us, keys {1:n1} us" -f $I::Moves(5000), $I::Keys(3000); Up 0xA4
+"keyboard hook only (remap): moves {0:n1} us, keys {1:n1} us" -f $N::Moves(5000), $N::Keys(3000)
+Down 0xA4; Start-Sleep -Milliseconds 200; "alt held, both hooks: moves {0:n1} us, keys {1:n1} us" -f $N::Moves(5000), $N::Keys(3000); Up 0xA4
 Start-Sleep 2; $p.Refresh(); $c = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh(); "cpu at rest over 10 s: $($p.TotalProcessorTime.TotalMilliseconds - $c) ms"
 Show-Usage $p 'with everything'
 Loom dump; Start-Sleep -Milliseconds 300
@@ -120,7 +120,7 @@ Tap 0x14; Tap 0x7C; Start-Sleep -Milliseconds 300; "paused, Caps is Caps: $(Said
 Loom pause; Start-Sleep -Milliseconds 700; Clear-Said; Down 0x14; "resumed, holding Caps, down: $(Held)"
 Loom pause; Start-Sleep -Milliseconds 700; "paused while Caps held, down: $(Held)"; Up 0x14
 Loom pause; Start-Sleep -Milliseconds 700
-[void]$I::NtSuspendProcess($p.Handle); $w = [Diagnostics.Stopwatch]::StartNew(); 1..15 | % { Tap 0x87 }; At 900 600; At 905 600; "keys while loomwm was frozen took $($w.ElapsedMilliseconds) ms"; [void]$I::NtResumeProcess($p.Handle); Start-Sleep 1
+[void]$N::NtSuspendProcess($p.Handle); $w = [Diagnostics.Stopwatch]::StartNew(); 1..15 | % { Tap 0x87 }; At 900 600; At 905 600; "keys while loomwm was frozen took $($w.ElapsedMilliseconds) ms"; [void]$N::NtResumeProcess($p.Handle); Start-Sleep 1
 Tap 0x87; Start-Sleep -Milliseconds 300; Down 0x14; "after the freeze, holding Caps, down: $(Held)"; Up 0x14; "released, down: $(Held)"
 Down 0x14; "holding Caps before quit, down: $(Held)"
 Stop-Loom
@@ -131,5 +131,5 @@ Start-Loom -Plain
 Focus 'ProbeA'; Start-Sleep -Milliseconds 600; $m = Mid 'ProbeA'; At $m[0] $m[1]; Clear-Said
 1..5 | % { Wheel 120 }; 1..2 | % { Wheel -40 }; Start-Sleep -Milliseconds 400
 "probe got: $((Said A.log | ? { $_ -like 'wheel*' }) -join ' ')"
-At 960 600; "plain loomwm: moves {0:n1} us, keys {1:n1} us" -f $I::Moves(5000), $I::Keys(3000)
+At 960 600; "plain loomwm: moves {0:n1} us, keys {1:n1} us" -f $N::Moves(5000), $N::Keys(3000)
 Stop-Loom
