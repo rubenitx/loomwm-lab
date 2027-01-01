@@ -26,7 +26,7 @@ public class Sw {
     else if (c.equals("chooser")) new JFileChooser().showOpenDialog(frame);
     else if (c.equals("menu")) { popup = new JPopupMenu(); popup.setLightWeightPopupEnabled(false); for (int i = 1; i <= 25; i++) popup.add("Popup item " + i); popup.show(button, 5, 20); }
     else if (c.equals("menuoff")) popup.setVisible(false);
-    else if (c.equals("tooltip")) { ToolTipManager.sharedInstance().setLightWeightPopupEnabled(false); ToolTipManager.sharedInstance().setInitialDelay(0); Point p = button.getLocationOnScreen(); try { Robot r = new Robot(); r.mouseMove(p.x + 10, p.y + 8); r.mouseMove(p.x + 14, p.y + 10); } catch (AWTException e) {} }
+    else if (c.equals("tooltip")) { ToolTipManager.sharedInstance().setLightWeightPopupEnabled(false); ToolTipManager.sharedInstance().setInitialDelay(0); Point p = button.getLocationOnScreen(); try { Robot r = new Robot(); r.mouseMove(p.x + 10, p.y + 8); r.mouseMove(p.x + 14, p.y + 10); } catch (AWTException e) {} try { Files.write(Paths.get("sw.pos"), (p.x + " " + p.y).getBytes()); } catch (IOException e) {} }
     else if (c.equals("undecorated")) { undec = new JFrame("Undecorated"); undec.setUndecorated(true); undec.setSize(600, 400); undec.setLocationRelativeTo(null); undec.getContentPane().setBackground(Color.ORANGE); undec.setVisible(true); }
     else if (c.equals("undecoratedoff")) undec.dispose();
     else if (c.equals("pack")) { body.setPreferredSize(new Dimension(560, 380)); body.add(new JLabel("more")); frame.pack(); }
