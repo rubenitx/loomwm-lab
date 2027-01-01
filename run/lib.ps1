@@ -43,14 +43,15 @@ function Loom([string]$Name) {
 }
 function Front { $s = New-Object System.Text.StringBuilder 200; [void][Lab.U]::GetWindowTextW([Lab.U]::GetForegroundWindow(), $s, 200); "front: $s" }
 # Adds virtual monitors: Add-Monitors '1920x1080','2560x1440'
-function Add-Monitors([string[]]$Sizes) {
+function Add-Monitors([string[]]$Sizes, [int]$Count = 0) {
+  if (-not $Count) { $Count = $Sizes.Count }
   $ProgressPreference = 'SilentlyContinue'
   $t = Join-Path $env:TEMP 'vdd'; New-Item -ItemType Directory -Force $t, C:\VirtualDisplayDriver | Out-Null
   Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip' -OutFile "$t\v.zip"
   Invoke-WebRequest 'https://github.com/nefarius/nefcon/releases/download/v1.21.1/nefcon_v1.21.1.zip' -OutFile "$t\n.zip"
   Expand-Archive "$t\v.zip" "$t\v" -Force; Expand-Archive "$t\n.zip" "$t\n" -Force
   $res = ($Sizes | ForEach-Object { $w, $h = $_ -split 'x'; "<resolution><width>$w</width><height>$h</height><refresh_rate>60</refresh_rate></resolution>" }) -join ''
-  $xml = "<?xml version='1.0' encoding='utf-8'?><vdd_settings><monitors><count>$($Sizes.Count)</count></monitors><gpu><friendlyname>default</friendlyname></gpu><global><g_refresh_rate>60</g_refresh_rate></global><resolutions>$res</resolutions></vdd_settings>"
+  $xml = "<?xml version='1.0' encoding='utf-8'?><vdd_settings><monitors><count>$Count</count></monitors><gpu><friendlyname>default</friendlyname></gpu><global><g_refresh_rate>60</g_refresh_rate></global><resolutions>$res</resolutions></vdd_settings>"
   Set-Content C:\VirtualDisplayDriver\vdd_settings.xml $xml
   $inf = Get-ChildItem "$t\v" -Recurse -Filter *.inf | Select-Object -First 1
   $cat = Get-ChildItem "$t\v" -Recurse -Filter *.cat | Select-Object -First 1
