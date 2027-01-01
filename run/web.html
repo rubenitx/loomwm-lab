@@ -4,5 +4,5 @@
 <script>
 const x = c.getContext('2d'); let n = 0; setInterval(() => { x.fillStyle = 'teal'; x.fillRect(0, 0, 320, 180); x.fillStyle = 'white'; x.fillText(n++, 20, 40) }, 200)
 v.srcObject = c.captureStream(5); v.play()
-onkeydown = ev => { if (ev.code === 'KeyW') window.open('popup.html', '_blank', 'width=420,height=320,left=200,top=200'); if (ev.code === 'KeyP') v.requestPictureInPicture() }
+onkeydown = ev => { if (ev.keyCode === 87) window.open('popup.html', '_blank', 'width=420,height=320,left=200,top=200'); if (ev.keyCode === 80) v.requestPictureInPicture() }
 </script>
