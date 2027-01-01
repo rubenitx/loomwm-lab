@@ -1,2 +1,2 @@
-& ./e2e.ps1 -Bin . -Out ../out
+& ./controls.ps1 -Part welcome,clock,search,islands
 "script exit: $LASTEXITCODE"
