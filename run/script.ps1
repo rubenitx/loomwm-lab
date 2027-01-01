@@ -1,2 +1,2 @@
-& ./greet.ps1 
+& ./upgrade.ps1 
 "script exit: $LASTEXITCODE"
