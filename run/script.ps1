@@ -1,4 +1,2 @@
-. ./lib.ps1
-Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
-./e2e.ps1 -Bin . -Out ../out
-"exit $LASTEXITCODE"
+& ./monkey.ps1 -Seed 15 -Minutes 2.5
+"script exit: $LASTEXITCODE"
