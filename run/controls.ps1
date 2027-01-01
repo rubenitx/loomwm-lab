@@ -27,13 +27,13 @@ function By-Keys([string]$Tap, [int]$Press = 0x0D) {
   $t = $s.tab | Where-Object { $_.Tap -eq $Tap } | Select-Object -First 1
   if (-not $t) { return $false }
   $n = @($s.tab).Count
-  $at = if ($s.hand -match '^hand Option\.Some \{ 0: (\d+) \}') { [int]$Matches[1] } else { -1 }
+  $at = if ($s.hand -match '^hand Option\.Some \{ \w+: (\d+) \}') { [int]$Matches[1] } else { -1 }
   if ($at -lt 0) { Tap 0x09 12; $at = 0 }
   $ahead = ($t.I - $at + $n) % $n
   if ($ahead -le $n / 2) { foreach ($i in 1..$ahead) { if ($ahead) { Tap 0x09 12 } } } else { Down 0x10; foreach ($i in 1..($n - $ahead)) { Tap 0x09 12 }; Up 0x10 }
   Start-Sleep -Milliseconds 300
   $now = (State).hand
-  if ($now -notmatch "^hand Option\.Some \{ 0: $($t.I) \}") { "  (Tab did not get to $($t.I): $now)" | Out-Host; return $false }
+  if ($now -notmatch "^hand Option\.Some \{ \w+: $($t.I) \}") { "  (Tab did not get to $($t.I): $now)" | Out-Host; return $false }
   Tap $Press; Start-Sleep -Milliseconds 700; $true
 }
 function Act([string]$How, [string]$Tap) { if ($How -eq 'mouse') { By-Mouse $Tap } else { By-Keys $Tap } }
@@ -89,10 +89,10 @@ if ($Part -contains 'matrix') {
         Check "$A then $B by $how" ($now -match $want) "$now front=$front"
         if ($now -match '^overview') { Check "$A then $B by $how has the keyboard" ($front -eq 'loomwm overview') $front }
         elseif ($now -notmatch '^nothing') { Check "$A then $B by $how has the keyboard" ($front -eq 'loomwm search') $front }
-        $out = Nothing-Open
-        Check "$A then $B by $how, Esc leaves it" $out (Open-Now)
+        $left = Nothing-Open
+        Check "$A then $B by $how, Esc leaves it" $left (Open-Now)
         Start-Sleep -Milliseconds 300
-        if ($out) { Check "$A then $B by $how, the keyboard is back" ((Front) -eq $was) "$(Front), was $was ($focus)" }
+        if ($left) { Check "$A then $B by $how, the keyboard is back" ((Front) -eq $was) "$(Front), was $was ($focus)" }
       }
     }
   }
@@ -132,7 +132,7 @@ if ($Part -contains 'settings') {
         $s = State; Check 'and the windows move apart at once' (@($s.seats | Where-Object { $_.Shown -and $_.X -eq 40 }).Count -ge 1) ($s.seats | ForEach-Object X)
         [void](By-Keys $gap); Tap 0x25; Tap 0x25; Start-Sleep -Milliseconds 700
         Check 'gap slider by arrows' (Has 'layout.gap' '38') (File-Now)
-        Click ($p.X - 95 + 28) $p.Y; Start-Sleep -Milliseconds 700
+        Click ($p.X - 95 + 61) $p.Y; Start-Sleep -Milliseconds 700
         Check 'gap slider clicked' (Has 'layout.gap' '12') (File-Now)
       }
     }
