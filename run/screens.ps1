@@ -638,10 +638,13 @@ function Walk-Changes($plan, [switch]$All) {
   $s = State; $stay = @($s.Windows | Where-Object { $_.Shown -and (Own-Of $s $_).Name -ne $script:dev[$gone] -and $script:titles -contains $_.Title -and (Inside $_.Real (Own-Of $s $_).Bounds 1) } | ForEach-Object Title)
   # Counted from its monitor: Windows moves a whole monitor to close the gap one leaves.
   function On-Its-Screen($t) { $r = Frame (Handle $t); $m = Screen-Of $r; Rc ($r.X - $m.Bounds.X) ($r.Y - $m.Bounds.Y) $r.W $r.H }
+  # Windows puts each window where it was the last time there were the same monitors, and this says where.
+  Arrange $rest; $last = @{}; foreach ($t in $stay) { $last[$t] = On-Its-Screen $t }; Arrange $plan; Calm
   $frames = @{}; foreach ($t in $stay) { $frames[$t] = On-Its-Screen $t }
   Loom pause; Start-Sleep -Milliseconds 800
   Arrange $rest
-  $moved = @($stay | Where-Object { -not (Near (On-Its-Screen $_) $frames[$_] 2) })
+  $moved = @($stay | Where-Object { $r = On-Its-Screen $_; -not (Near $r $frames[$_] 2) -and -not (Near $r $last[$_] 2) })
+  "  note  put by Windows where they were the last time with these monitors: $(@($stay | Where-Object { -not (Near (On-Its-Screen $_) $frames[$_] 2) }) -join ' ')"
   Check 'paused: the windows of the monitors that stay are not touched by an unplug' ($moved.Count -eq 0) (($moved | ForEach-Object { "$_ $(Show-Rect $frames[$_]) -> $(Show-Rect (On-Its-Screen $_))" }) -join '; ')
   $frames = @{}; foreach ($t in $script:titles) { $frames[$t] = Frame (Handle $t) }
   Start-Sleep -Seconds 2
