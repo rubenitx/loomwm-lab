@@ -126,7 +126,7 @@ Click 30 26; Start-Sleep -Milliseconds 900; [System.Windows.Forms.SendKeys]::Sen
 Click ($mid - 78) 26; Start-Sleep -Milliseconds 900
 Check 'one click on the clock opens its panel, coming from the mark' ([bool]((& "$Bin\loomc.exe" state) -match '^open clock')) (& "$Bin\loomc.exe" state | Select-String '^open'); if (Open) { Loom clock }
 Loom pause; Click ($mid - 78) 26; Start-Sleep -Milliseconds 900; Click ($mid - 49) 47; Start-Sleep -Milliseconds 1200
-Check 'paused, the button of the settings under the clock still opens them' ((& "$Bin\loomc.exe" state) -match '^open settings.*paused') (& "$Bin\loomc.exe" state | Select-String '^open')
+Check 'paused, the button of the settings under the clock still opens them' ([bool]((& "$Bin\loomc.exe" state) -match '^open settings.*paused')) (& "$Bin\loomc.exe" state | Select-String '^open')
 if (Open) { Loom settings }; Loom pause; Start-Sleep -Seconds 1
 
 'anything in any order'
