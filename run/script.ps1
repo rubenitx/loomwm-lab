@@ -1,4 +1,4 @@
-# Programs like PowerBuilder's: unaware of the scale, MDI, response windows.
+# Java programs: Swing's frames, dialogs, popups and splash, with JDKs that know and do not know about scales.
 . ./lib.ps1
 . ./mouse.ps1
 . ./scale.ps1
@@ -6,73 +6,58 @@
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 Stop-Process -Name ServerManager -Force -ErrorAction SilentlyContinue
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /out:pb.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll pb.cs
-function Tell($c) { Set-Content pb.cmd $c; Start-Sleep -Milliseconds 300 }
+& "$env:JAVA_HOME_8_X64\bin\javac.exe" -d . Sw.java
+function Tell($c) { Set-Content sw.cmd $c; Start-Sleep -Milliseconds 300 }
+$jdks = @{ 'J8' = $env:JAVA_HOME_8_X64; 'J17' = $env:JAVA_HOME_17_X64; 'J21' = $env:JAVA_HOME_21_X64 }
 foreach ($pct in 100, 125) {
   Set-Scale $pct
   Start-Process notepad; Start-Sleep -Seconds 2
   Start-Wm
-  $a = Arrive 'pb' { Start-Process ./pb.exe -ArgumentList 'pb.cmd', 'max' } 'Frame'
-  P1 PB $a; Save-Shot "pb-$pct-a.png"
-  if ($a) {
+  foreach ($v in $(if ($pct -eq 100) { 'J8', 'J17' } else { 'J8', 'J21' })) {
+    $java = "$($jdks[$v])\bin\javaw.exe"
+    $a = Arrive 'javaw' { Start-Process $java -ArgumentList '-cp', '.', 'Sw', 'sw.cmd' } 'Swing - Main'
+    P1 $v $a; Save-Shot "java-$v-$pct-a.png"
+    if (-not $a) { continue }
     $h = $a.H
-    Check PB P2 'splash left no trace' (@(Seats | Where-Object Title -eq 'Splash').Count -eq 0) 'no seat' (Layout)
-    Belongs PB pb 'menu' $h { Tell 'menu' } { Tell 'menuoff' } -nokeys
-    Belongs PB pb 'tooltip' $h { Tell 'tip' } $null -nokeys
-    Belongs PB pb 'response window' $h { Tell 'dialog' } $null
-    $d = @(Wins pb | Where-Object Title -eq 'Respuesta')[0]
-    if ($d) {
-      Save-Shot "pb-$pct-b.png"
-      $o = [Px]::Get([IntPtr]$h); Check PB P2 'response window centred on the frame' ([math]::Abs(($d.X + $d.W / 2) - ($o.X + $o.W / 2)) -lt 30) "centre $($o.X + $o.W / 2)" "centre $($d.X + $d.W / 2)"
-      Belongs PB pb 'drop-down list' $d.H { Tell 'combo' } { Tell 'combooff' } -nokeys
-      Belongs PB pb 'calendar' $d.H { Tell 'calendar' } { [System.Windows.Forms.SendKeys]::SendWait('{ESC}') } -nokeys
-      Belongs PB pb 'message box over the modal' $d.H { Tell 'msgbox' } $null
-      Save-Shot "pb-$pct-c.png"
-      # The keyboard after leaving and coming back with a modal open.
-      Loom focus-left; Start-Sleep -Milliseconds 900; "    away: front=$(Front)"; Loom focus-right; Start-Sleep -Milliseconds 900
-      $f = [Px]::Get([Px]::GetForegroundWindow()); Check PB P2 'keyboard back to the message box' ($f.Title -eq 'Aviso') 'Aviso' $f.Title
-      Loom workspace-next; Start-Sleep -Milliseconds 1200; Save-Shot "pb-$pct-d.png"; Loom workspace-previous; Start-Sleep -Milliseconds 1500
-      $n = @(Wins pb | Where-Object Title -match 'Aviso|Respuesta'); Check PB P2 'dialogs back with their frame' ($n.Count -eq 2 -and $n[0].X -gt 0 -and $n[0].Y -lt 1080) 'both on screen' (($n | ForEach-Object { "$($_.Title) $($_.At)" }) -join '; ')
-      [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait('%n'); Start-Sleep -Milliseconds 500; Tell 'close'; Start-Sleep -Milliseconds 800
-      "    left: $((Wins pb | ForEach-Object Title) -join ', ')"
-    }
-    Belongs PB pb 'popup of the frame' $h { Tell 'popup' } $null
-    $pp = @(Wins pb | Where-Object Title -eq 'Popup')[0]
-    if ($pp) {
-      $o0 = [Px]::Get([IntPtr]$h); Loom move-left; Start-Sleep -Milliseconds 1500; $o1 = [Px]::Get([IntPtr]$h); $p1 = [Px]::Get([IntPtr]$pp.H)
-      Check PB P2 'popup goes along with its frame' ([math]::Abs(($p1.X - $o1.X) - ($pp.X - $o0.X)) -le 2) "offset $($pp.X - $o0.X)" "offset $($p1.X - $o1.X), popup $($p1.At)"
-      Loom move-right; Start-Sleep -Milliseconds 1500; Tell 'popupclose'; Start-Sleep -Milliseconds 800
-    }
-    Tell 'max'; Home PB 'maximises itself' $h
-    Tell 'normal'; Home PB 'restores itself' $h
-    Tell 'center'; Home PB 'centres itself later' $h
-    Tell 'move'; Home PB 'moves and resizes itself later' $h
-    Tell 'full'; Start-Sleep -Seconds 2; $w = [Px]::Get([IntPtr]$h); $s = Seat $h; Check PB P4 'full screen takes the monitor' ($w.W -ge 1920 -and $w.Ht -ge 1079) '1920x1080' "$($w.At) $($s.Kind)"
-    Tell 'unfull'; Home PB 'back from full screen' $h
-    Abuse PB $h
+    Check $v P2 'splash left no trace' (@(Seats).Count -eq 2) '2 seats' (Layout)
+    Belongs $v javaw 'modal dialog' $h { Tell 'dialog' } $null
+    $d = @(Wins javaw | Where-Object Title -eq 'Modal dialog')[0]
+    if ($d) { Save-Shot "java-$v-$pct-b.png"; Belongs $v javaw 'option pane over the modal' $d.H { Tell 'option' } { [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }; Tell 'close'; Start-Sleep -Milliseconds 600 }
+    Belongs $v javaw 'modeless dialog' $h { Tell 'modeless' } $null
+    $d = @(Wins javaw | Where-Object Title -eq 'Modeless dialog')[0]
+    if ($d) { $o0 = [Px]::Get([IntPtr]$h); Loom move-left; Start-Sleep -Milliseconds 1500; $o1 = [Px]::Get([IntPtr]$h); $d1 = [Px]::Get([IntPtr]$d.H)
+      Check $v P2 'modeless dialog goes along with its frame' ([math]::Abs(($d1.X - $o1.X) - ($d.X - $o0.X)) -le 2) "offset $($d.X - $o0.X)" "offset $($d1.X - $o1.X), dialog $($d1.At)"
+      Loom move-right; Start-Sleep -Milliseconds 1500; Tell 'close'; Start-Sleep -Milliseconds 600 }
+    Belongs $v javaw 'ownerless dialog' $h { Tell 'ownerless' } { Tell 'close' }
+    Belongs $v javaw 'file chooser' $h { Tell 'chooser' } { [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
+    Belongs $v javaw 'heavyweight popup menu' $h { Tell 'menu' } { Tell 'menuoff' } -nokeys
+    Belongs $v javaw 'tooltip' $h { Tell 'tooltip' } { Move-To 5 500 } -nokeys
+    Belongs $v javaw 'undecorated frame' $h { Tell 'undecorated' } { Tell 'undecoratedoff' }
+    Tell 'pack'; Home $v 'packs again' $h
+    Tell 'max'; Home $v 'maximises itself' $h
+    Tell 'normal'; Home $v 'restores itself' $h
+    Tell 'center'; Home $v 'centres itself later' $h
+    Tell 'move'; Home $v 'moves and resizes itself later' $h
+    Tell 'full'; Start-Sleep -Seconds 2; $w = [Px]::Get([IntPtr]$h); Check $v P4 'full screen takes the monitor' ($w.W -ge 1920 -and $w.Ht -ge 1079) '1920x1080' "$($w.At) $((Seat $h).Kind) style=$('{0:x8}' -f $w.Style)"
+    Tell 'unfull'; Home $v 'back from full screen' $h
+    Abuse $v $h
     Tell 'recreate'; Start-Sleep -Seconds 2
-    $new = @(Wins pb | Where-Object { $_.Title -eq 'Gestion - Frame' })[0]
-    if ($new) { "    recreated $($h) -> $($new.H)"; $h = $new.H; Home PB 'recreates its window' $h; Check PB P3 'one seat after recreating' (@(Seats | Where-Object Title -eq 'Gestion - Frame').Count -eq 1) 1 (Layout) }
-    else { Check PB P4 'recreated window' $false 'visible' 'gone' }
-    Focus-Win $h; $c0 = LoomCpu; $w = [Px]::Get([IntPtr]$h); foreach ($i in 1..250) { Move-To ($w.X + 100 + $i * 2) ($w.Y + 300) }; "    mouse over the window in hand: $([int]((LoomCpu) - $c0)) ms of loomwm in 250 moves"
-    Tell 'nag'; Start-Sleep -Seconds 4; Home PB 'a program that insists on its place' $h
-    $w = [Px]::Get([IntPtr]$h); $s = Seat $h; Check PB P4 'one that insists floats where it wants' ($s.Kind -eq 'Floating' -and $w.X -lt 100) 'Floating at 60,60' "$($s.Kind) $($w.At)"
-    Tell 'nagoff'; Start-Sleep -Milliseconds 500; Loom float; Start-Sleep -Milliseconds 1200; Home PB 'back into the strip' $h
+    $new = @(Wins javaw | Where-Object { $_.Title -eq 'Swing - Main' })[0]
+    if ($new) { $h = $new.H; Home $v 'hides and shows again' $h; Check $v P3 'one seat after that' (@(Seats | Where-Object Title -eq 'Swing - Main').Count -eq 1) 1 (Layout) } else { Check $v P4 'shows again' $false 'visible' 'gone' }
+    Focus-Win $h; Tell 'nag'; Start-Sleep -Seconds 4; Home $v 'a program that insists on its place' $h; Tell 'nagoff'; Start-Sleep -Milliseconds 500; Loom float; Start-Sleep -Milliseconds 1200; Home $v 'back into the strip' $h
     Focus-Win $h; Tell 'hide'; Start-Sleep -Seconds 2
-    $other = @(Wins pb | Where-Object Title -eq 'Gestion - Otra')[0]
-    Check PB P3 'hidden frame leaves no hole' (@(Seats | Where-Object Title -eq 'Gestion - Frame').Count -eq 0) 'no seat for the hidden one' (Layout)
-    if ($other) { Home PB 'the other window while the frame hides' $other.H }
-    Tell 'back'; Start-Sleep -Seconds 1; Home PB 'frame comes back' $h
-    $b = Arrive 'pb' { Tell 'second' } 'Segunda'
-    P1 PB2 $b; Save-Shot "pb-$pct-e.png"
-    if ($b) { Shut PB2 $b.H }
-    Shut PB $h
-    Get-Process pb -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
+    Check $v P3 'hidden frame leaves no hole' (@(Seats | Where-Object Title -eq 'Swing - Main').Count -eq 0) 'no seat for the hidden one' (Layout)
+    Tell 'back'; Start-Sleep -Seconds 1; Home $v 'frame comes back' $h
+    $b = Arrive 'javaw' { Tell 'second' } 'Second'
+    P1 "$v-second" $b; if ($b) { Shut "$v-second" $b.H }
+    Shut $v $h
+    Get-Process javaw -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
+    $a = Arrive 'javaw' { Start-Process $java -ArgumentList '-cp', '.', 'Sw', 'sw.cmd', 'min' } 'Swing - Main'
+    if ($a) { Start-Sleep -Seconds 1; $w = [Px]::Get([IntPtr]$a.H); $s = Seat $a.H; "    min: $($w.At) dpi=$($w.Dpi) seat=$($s.Want) all=$(Layout)"
+      Check $v P1 'a minimum size is honoured and its column is that wide' ((Off $s.Want $w.At) -le 0) $s.Want $w.At; Calm $v P4 'with a minimum size' $a.H; Save-Shot "java-$v-$pct-c.png"; Shut "$v-min" $a.H }
+    Get-Process javaw -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
   }
-  $a = Arrive 'pb' { Start-Process ./pb.exe -ArgumentList 'pb.cmd', 'center' } 'Frame'
-  P1 PBcentre $a
-  if ($a) { Home PBcentre 'centred after shown' $a.H; Shut PBcentre $a.H }
-  Get-Process pb, notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+  Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
   Stop-Wm; Get-Content "../out/err-$pct.txt" | Where-Object { $_ -notmatch '^command' } | Select-Object -First 10
 }
 Summary
