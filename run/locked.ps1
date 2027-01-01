@@ -1,0 +1,22 @@
+# The settings file is open in another program, as an antivirus has it for an instant, when a setting changes:
+# the change must be in the file a moment later, and live. Open for good, it must be said and not lost here.
+. ./certify-lib.ps1
+(New-Object -ComObject Shell.Application).MinimizeAll()
+$forms = Forms 'C1,C2'
+function Look { "$((Get-Content $Toml -Raw) -replace "`r?`n", ' | ')" }
+foreach ($exe in 'old', 'new') {
+  Copy-Item "$exe.exe" loomwm.exe -Force; Start-Loom
+  Loom settings 900
+  foreach ($ms in 0, 120, 300, 450, 1500) {
+    Set-Content $Toml '[look]'; Start-Sleep -Milliseconds 700
+    $p = @((State).press | Where-Object Tap -match 'Tap\.Show.*Light'); if ($p) { Click $p[0].X $p[0].Y; Start-Sleep -Milliseconds 700 }
+    $p = @((State).press | Where-Object Tap -match '^Tap\.Put \{ path: look\.appearance, raw: "light"')[0]
+    if (-not $p) { "$exe | no such button: $(@((State).press | ForEach-Object Tap) -join ', ')"; break }
+    $f = if ($ms) { [IO.File]::Open($Toml, 'Open', 'Read', 'Read') }
+    Click $p.X $p.Y; Start-Sleep -Milliseconds $ms; if ($f) { $f.Close() }
+    Start-Sleep -Milliseconds 900
+    "{0} | open for {1,4} ms after the click | in the file: {2} | {3}" -f $exe, $ms, ((Look) -match 'light'), (Look)
+  }
+  Tap 0x1B; Loom quit 2000
+}
+Stop-Process $forms
