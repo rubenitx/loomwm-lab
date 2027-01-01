@@ -176,6 +176,7 @@ function Full($name, $h, [int]$cell = 0, $chord = '{F11}') {
   Focus-Win $h; Keys $chord 2500; $w = [Px]::Get([IntPtr]$h); $s = Seat $h
   Check $name P4 'full screen takes the monitor' ($s.Kind -eq 'Fullscreen' -and $w.W -ge 1900) 'Fullscreen 1920x1080' "$($s.Kind) $($w.At) style=$('{0:x8}' -f $w.Style) ex=$('{0:x8}' -f $w.Ex)"
   Save-Shot "$name-$($script:Scale)-full.png"
+  $r = [int[]]::new(4); [void][Lab.R]::GetWindowRect([IntPtr]$h, $r); "    window rect $($r -join ',')"; & ./loomc.exe state | ForEach-Object { "    $_" }
   Keys $chord 2000; Home $name 'back from full screen' $h $cell
 }
 # A dialog opened with keys and closed with Escape.
@@ -193,3 +194,5 @@ function Bench([scriptblock]$apps) {
   Summary
 }
 function Install($list) { $ProgressPreference = 'SilentlyContinue'; foreach ($p in $list) { choco install -y --no-progress $p 2>&1 | Select-Object -Last 3; "    install $p exit $LASTEXITCODE" } }
+
+Add-Type -Namespace Lab -Name R -MemberDefinition '[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, int[] r);'

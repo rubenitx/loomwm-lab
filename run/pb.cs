@@ -11,7 +11,6 @@ static class Pb {
     splash.Show(); Application.DoEvents(); System.Threading.Thread.Sleep(1200);
     frame = MakeFrame("Gestion - Frame");
     if (mode == "max") frame.WindowState = FormWindowState.Maximized;
-    if (mode == "min") frame.MinimumSize = new Size(1200, 700);
     if (mode == "center") { frame.StartPosition = FormStartPosition.Manual; frame.Location = new Point(10, 10); frame.Size = new Size(800, 600); var t = new Timer { Interval = 300 }; t.Tick += (s, e) => { t.Stop(); var wa = Screen.PrimaryScreen.WorkingArea; frame.Location = new Point((wa.Width - frame.Width) / 2, (wa.Height - frame.Height) / 2); }; frame.Shown += (s, e) => t.Start(); }
     frame.Shown += (s, e) => { splash.Close(); };
     var tick = new Timer { Interval = 100 }; tick.Tick += (s, e) => { if (!File.Exists(cmd)) return; string c; try { c = File.ReadAllText(cmd).Trim(); File.Delete(cmd); } catch { return; } var ctx = Form.ActiveForm ?? frame; frame.BeginInvoke((Action)(() => Do(c))); }; tick.Start();
