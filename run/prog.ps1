@@ -52,7 +52,8 @@ function Seats {
 # The seat of a window: its title and where it is.
 function Seat($h) { $w = [Px]::Get([IntPtr]$h); $all = @(Seats); $m = @($all | Where-Object { $_.Title -eq $w.Title -and $_.Real -eq $w.At }); if ($m.Count -eq 0) { $m = @($all | Where-Object { $_.Title -eq $w.Title }) }; if ($m.Count) { $m[0] } }
 function Off($a, $b) { if (-not $a -or -not $b) { return 99999 }; $x = $a -split '[ ,x]'; $y = $b -split '[ ,x]'; (0..3 | ForEach-Object { [math]::Abs([int]$x[$_] - [int]$y[$_]) } | Measure-Object -Maximum).Maximum }
-function Layout { (@(Seats) | Where-Object Shown | ForEach-Object { "$($_.Title)=$($_.Want)" }) -join '; ' }
+function Strip-Seats { @(Seats | Where-Object Kind -ne 'Floating') }
+function Layout { (@(Strip-Seats) | Where-Object Shown | ForEach-Object { "$($_.Title)=$($_.Want)" }) -join '; ' }
 function LoomCpu { $script:Wm.Refresh(); $script:Wm.TotalProcessorTime.TotalMilliseconds }
 function Start-Wm {
   New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null; Set-Content "$env:APPDATA\loomwm\settings.toml" "[look]`nappearance = `"dark`""
@@ -131,7 +132,7 @@ function Shut($prog, $h) {
 # P2: what `act` makes appear belongs to `h`: stays put, whole on screen, in front, with the keyboard, outside the strip.
 function Belongs($prog, $names, $name, $h, [scriptblock]$act, [scriptblock]$done, [switch]$nokeys, [string]$title = '') {
   Focus-Win $h
-  $before = Layout; $n = @(Seats).Count; $had = @{}; foreach ($x in Wins $names) { $had[$x.H] = 1 }
+  $before = Layout; $n = @(Strip-Seats).Count; $had = @{}; foreach ($x in Wins $names) { $had[$x.H] = 1 }
   & $act
   $new = @(); $sw = [Diagnostics.Stopwatch]::StartNew()
   while ($sw.ElapsedMilliseconds -lt 8000 -and $new.Count -eq 0) { $new = @(Wins $names | Where-Object { -not $had.ContainsKey($_.H) -and $_.W -gt 20 -and $_.Ht -gt 12 -and ($_.Class -notmatch 'IME|SysShadow|tooltips_class32Shadow') -and (-not $title -or $_.Title -match $title) }); Start-Sleep -Milliseconds 20 }
@@ -146,9 +147,49 @@ function Belongs($prog, $names, $name, $h, [scriptblock]$act, [scriptblock]$done
   Check $prog P2 "$name whole on screen" $whole 'inside a monitor' $now.At
   Check $prog P2 "$name in front" ($iw -ge 0 -and ($ih -lt 0 -or $iw -lt $ih)) 'above its window' "z=$iw owner z=$ih"
   if (-not $nokeys) { Check $prog P2 "$name has the keyboard" ($front.Pid -eq $now.Pid) "front in the program" "$($front.Title) [$($front.Class)] $($front.At)" }
-  $after = Layout; $m = @(Seats).Count
+  $after = Layout; $m = @(Strip-Seats).Count
   Check $prog P2 "$name is not in the strip, which stays" ($m -eq $n -and $after -eq $before) "$n seats: $before" "$m seats: $after"
   if ($done) { & $done; Start-Sleep -Milliseconds 900 }
 }
 function Set-Scale($pct) { $script:Scale = $pct; [Dpi]::Scale('\\.\DISPLAY1', $pct); Start-Sleep -Seconds 3 }
 function Summary { "======== summary"; "checks: $($script:Results.Count)  bad: $(@($script:Results | Where-Object { $_ -match '^BAD' }).Count)"; $script:Results | Where-Object { $_ -match '^BAD' } }
+
+function Keys($k, [int]$ms = 600) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds $ms }
+# One real program: where its window goes, what hangs from it, everything done to it, and closing it.
+function App($name, $procs, [scriptblock]$open, [string]$title = '.', [int]$cell = 0, [scriptblock]$extra, [int]$patience = 90000, [switch]$noabuse, [switch]$noclose) {
+  "-------- $name @$($script:Scale)"
+  $a = Arrive $procs $open $title -patience $patience
+  if (-not $a) { Check $name P1 'main window appears' $false 'a window' 'none'; Wins $procs | ForEach-Object { Show-Win $_ }; Get-Process ($procs -split ',') -ErrorAction SilentlyContinue | Stop-Process -Force; return }
+  Start-Sleep -Seconds 3
+  P1 $name $a $cell
+  Wins $procs | ForEach-Object { Show-Win $_ }
+  Save-Shot "$name-$($script:Scale).png"
+  if (-not [Px]::IsWindow([IntPtr]$a.H)) { "    the first window is gone" } else {
+    if ($extra) { & $extra $a.H }
+    if (-not $noabuse) { Abuse $name $a.H $cell }
+    if (-not $noclose) { Shut $name $a.H }
+  }
+  Get-Process ($procs -split ',') -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
+}
+# F11 and back.
+function Full($name, $h, [int]$cell = 0, $chord = '{F11}') {
+  Focus-Win $h; Keys $chord 2500; $w = [Px]::Get([IntPtr]$h); $s = Seat $h
+  Check $name P4 'full screen takes the monitor' ($s.Kind -eq 'Fullscreen' -and $w.W -ge 1900) 'Fullscreen 1920x1080' "$($s.Kind) $($w.At) style=$('{0:x8}' -f $w.Style) ex=$('{0:x8}' -f $w.Ex)"
+  Save-Shot "$name-$($script:Scale)-full.png"
+  Keys $chord 2000; Home $name 'back from full screen' $h $cell
+}
+# A dialog opened with keys and closed with Escape.
+function Dialog($name, $procs, $what, $h, $chord, $close = '{ESC}') { $o = $chord; $c = $close; Belongs $name $procs $what $h { Keys $o 300 }.GetNewClosure() { Keys $c 500 }.GetNewClosure() }
+function Bench([scriptblock]$apps) {
+  foreach ($pct in 100, 125) {
+    Set-Scale $pct
+    (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
+    Start-Process notepad; Start-Sleep -Seconds 2
+    Start-Wm
+    & $apps
+    Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+    Stop-Wm; Get-Content "../out/err-$pct.txt" | Where-Object { $_ -notmatch '^command' } | Select-Object -First 10
+  }
+  Summary
+}
+function Install($list) { $ProgressPreference = 'SilentlyContinue'; foreach ($p in $list) { choco install -y --no-progress $p 2>&1 | Select-Object -Last 3; "    install $p exit $LASTEXITCODE" } }
