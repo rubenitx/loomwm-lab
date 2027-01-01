@@ -1,2 +1,2 @@
-& ./events.ps1 
+& ./maxclick.ps1 
 "script exit: $LASTEXITCODE"
