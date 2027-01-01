@@ -21,7 +21,7 @@ function Cpu([int]$secs = 10) { $id = (Running)[0].ProcessId; $a = (Get-Process 
 function Find-Press([string]$Tap) { (State).press | Where-Object { $_.Tap -eq $Tap } | Select-Object -First 1 }
 # Clicks what answers `Tap`, scrolling the list to it if it has to.
 function By-Mouse([string]$Tap) {
-  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $cx = [int]($b.Width / 2); $cy = [int]($b.Height * 0.7)
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $cx = [int]($b.Width / 2); $cy = [int]($b.Height * 0.58)
   $p = Find-Press $Tap
   if (-not $p) {
     Move-To $cx $cy; foreach ($i in 1..20) { Wheel 120 }; Start-Sleep -Milliseconds 500
@@ -110,6 +110,7 @@ foreach ($i in 1..12) { Wheel 120 }; Start-Sleep -Milliseconds 700
 "porcelain: $(By-Mouse 'Tap.Put { path: "look.appearance", raw: "\"light\"" }')"; Start-Sleep -Seconds 1; Shot f-page-light
 "seconds: $(By-Mouse 'Tap.Put { path: "island.seconds", raw: "true" }')"
 "processor: $(By-Mouse 'Tap.Put { path: "island.processor", raw: "true" }')"; Start-Sleep -Seconds 2; Shot f-page-clock
+$busy = 1..3 | ForEach-Object { Start-Job { $e = (Get-Date).AddSeconds(15); while ((Get-Date) -lt $e) {} } }; Start-Sleep -Seconds 9; Top g-busy; $busy | Wait-Job | Remove-Job
 Get-Content $Toml
 Tap 0x1B; Start-Sleep -Seconds 2; Work; Shot f-closed
 "--- scales"
