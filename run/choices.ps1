@@ -1,9 +1,9 @@
 . ./stagehands.ps1
 . ./scale.ps1
-. ./mouse.ps1
+. ./certify-lib.ps1
 [Dpi]::Scale('\\.\DISPLAY1', 125); Start-Sleep -Seconds 2
 $send = { param($k, $ms = 350) [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds $ms }
-function Tap-At($x, $y, $ms = 600) { Move-To $x $y; Start-Sleep -Milliseconds 150; Button 2; Start-Sleep -Milliseconds 60; Button 4; Start-Sleep -Milliseconds $ms }
+function Tap-At($x, $y, $ms = 600) { Click $x $y; Start-Sleep -Milliseconds $ms }
 Set-Culture es-ES
 Open-Desk
 Move-To 1900 1060
