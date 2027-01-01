@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part shortcuts -From 29
+& ./controls.ps1 -Part clock,islands,welcome
 "script exit: $LASTEXITCODE"
