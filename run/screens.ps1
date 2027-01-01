@@ -592,9 +592,10 @@ function Walk-Changes($plan, [switch]$All) {
     Come-And-Go "scale of $($m.Dev) to $new" $plan (Changed $plan $m.Dev @{ Scale = $new })
     Pictures "after-scale-$($m.Dev)"
   }
-  $turn = @($plan)[-1]
+  # The first display of the machine is Hyper-V's, which cannot be turned.
+  $turn = @($plan)[-1]; if ($turn.Dev -eq 'L') { $turn = $null }
   $t = if ($turn.Turn) { @{ Turn = 0; W = $turn.H; H = $turn.W } } else { @{ Turn = 1; W = $turn.H; H = $turn.W } }
-  Come-And-Go "turn $($turn.Dev) round" $plan (Changed $plan $turn.Dev $t) -After { Pictures 'turned' }
+  if ($turn) { Come-And-Go "turn $($turn.Dev) round" $plan (Changed $plan $turn.Dev $t) -After { Pictures 'turned' } }
   if (-not $All) { return }
   $gone = @($plan | Where-Object { -not $_.Primary })[-1].Dev
   $rest = Without $plan $gone
@@ -629,11 +630,13 @@ function Walk-Changes($plan, [switch]$All) {
   Calm; $was = Snapshot
   # Only the windows of the monitors that stay: Windows itself moves or minimises the others.
   $s = State; $stay = @($s.Windows | Where-Object { $_.Shown -and (Own-Of $s $_).Name -ne $script:dev[$gone] -and $script:titles -contains $_.Title -and (Inside $_.Real (Own-Of $s $_).Bounds 1) } | ForEach-Object Title)
-  $frames = @{}; foreach ($t in $stay) { $frames[$t] = Frame (Handle $t) }
+  # Counted from its monitor: Windows moves a whole monitor to close the gap one leaves.
+  function On-Its-Screen($t) { $r = Frame (Handle $t); $m = Screen-Of $r; Rc ($r.X - $m.Bounds.X) ($r.Y - $m.Bounds.Y) $r.W $r.H }
+  $frames = @{}; foreach ($t in $stay) { $frames[$t] = On-Its-Screen $t }
   Loom pause; Start-Sleep -Milliseconds 800
   Arrange $rest
-  $moved = @($stay | Where-Object { -not (Near (Frame (Handle $_)) $frames[$_] 2) })
-  Check 'paused: the windows of the monitors that stay are not touched by an unplug' ($moved.Count -eq 0) (($moved | ForEach-Object { "$_ $(Show-Rect $frames[$_]) -> $(Show-Rect (Frame (Handle $_)))" }) -join '; ')
+  $moved = @($stay | Where-Object { -not (Near (On-Its-Screen $_) $frames[$_] 2) })
+  Check 'paused: the windows of the monitors that stay are not touched by an unplug' ($moved.Count -eq 0) (($moved | ForEach-Object { "$_ $(Show-Rect $frames[$_]) -> $(Show-Rect (On-Its-Screen $_))" }) -join '; ')
   $frames = @{}; foreach ($t in $script:titles) { $frames[$t] = Frame (Handle $t) }
   Start-Sleep -Seconds 2
   $moved = @($script:titles | Where-Object { -not (Near (Frame (Handle $_)) $frames[$_] 2) })
