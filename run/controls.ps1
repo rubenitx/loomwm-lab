@@ -1,7 +1,7 @@
 # Presses every control of every surface, with the mouse and with Tab and Enter, and opens every surface
 # from every other one, on a real desktop nobody is working on. Needs the probe build (build.sh) and lib.ps1
 # beside it as certify-lib.ps1. Runs the parts named: matrix settings shortcuts keyboard welcome clock search islands.
-param([string[]]$Part = @('matrix', 'settings', 'shortcuts', 'keyboard', 'welcome', 'clock', 'search', 'islands'))
+param([string[]]$Part = @('matrix', 'settings', 'shortcuts', 'keyboard', 'welcome', 'clock', 'search', 'islands'), [int]$From = 0, [int]$To = 999)
 . ./certify-lib.ps1
 $script:bad = 0; $script:good = 0
 function Check([string]$What, [bool]$Ok, $Seen = '') { if ($Ok) { $script:good++ } else { $script:bad++; "FAIL  $What   [$Seen]" } }
@@ -27,13 +27,13 @@ function By-Keys([string]$Tap, [int]$Press = 0x0D) {
   $t = $s.tab | Where-Object { $_.Tap -eq $Tap } | Select-Object -First 1
   if (-not $t) { return $false }
   $n = @($s.tab).Count
-  $at = if ($s.hand -match '^hand Option\.Some \{ 0: (\d+) \}') { [int]$Matches[1] } else { -1 }
+  $at = if ($s.hand -match '^hand Option\.Some \{ \w+: (\d+) \}') { [int]$Matches[1] } else { -1 }
   if ($at -lt 0) { Tap 0x09 12; $at = 0 }
   $ahead = ($t.I - $at + $n) % $n
   if ($ahead -le $n / 2) { foreach ($i in 1..$ahead) { if ($ahead) { Tap 0x09 12 } } } else { Down 0x10; foreach ($i in 1..($n - $ahead)) { Tap 0x09 12 }; Up 0x10 }
   Start-Sleep -Milliseconds 300
   $now = (State).hand
-  if ($now -notmatch "^hand Option\.Some \{ 0: $($t.I) \}") { "  (Tab did not get to $($t.I): $now)" | Out-Host; return $false }
+  if ($now -notmatch "^hand Option\.Some \{ \w+: $($t.I) \}") { "  (Tab did not get to $($t.I): $now)" | Out-Host; return $false }
   Tap $Press; Start-Sleep -Milliseconds 700; $true
 }
 function Act([string]$How, [string]$Tap) { if ($How -eq 'mouse') { By-Mouse $Tap } else { By-Keys $Tap } }
@@ -89,10 +89,10 @@ if ($Part -contains 'matrix') {
         Check "$A then $B by $how" ($now -match $want) "$now front=$front"
         if ($now -match '^overview') { Check "$A then $B by $how has the keyboard" ($front -eq 'loomwm overview') $front }
         elseif ($now -notmatch '^nothing') { Check "$A then $B by $how has the keyboard" ($front -eq 'loomwm search') $front }
-        $out = Nothing-Open
-        Check "$A then $B by $how, Esc leaves it" $out (Open-Now)
+        $left = Nothing-Open
+        Check "$A then $B by $how, Esc leaves it" $left (Open-Now)
         Start-Sleep -Milliseconds 300
-        if ($out) { Check "$A then $B by $how, the keyboard is back" ((Front) -eq $was) "$(Front), was $was ($focus)" }
+        if ($left) { Check "$A then $B by $how, the keyboard is back" ((Front) -eq $was) "$(Front), was $was ($focus)" }
       }
     }
   }
@@ -132,7 +132,7 @@ if ($Part -contains 'settings') {
         $s = State; Check 'and the windows move apart at once' (@($s.seats | Where-Object { $_.Shown -and $_.X -eq 40 }).Count -ge 1) ($s.seats | ForEach-Object X)
         [void](By-Keys $gap); Tap 0x25; Tap 0x25; Start-Sleep -Milliseconds 700
         Check 'gap slider by arrows' (Has 'layout.gap' '38') (File-Now)
-        Click ($p.X - 95 + 28) $p.Y; Start-Sleep -Milliseconds 700
+        Click ($p.X - 95 + 61) $p.Y; Start-Sleep -Milliseconds 700
         Check 'gap slider clicked' (Has 'layout.gap' '12') (File-Now)
       }
     }
@@ -165,6 +165,7 @@ if ($Part -contains 'settings') {
   foreach ($how in 'mouse', 'keys') {
     Loom settings 900; Page-Now 'General'
     $did = Act $how 'Tap.OpenFile'; Start-Sleep -Seconds 3
+    "  after the file button: " + ((Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.ProcessName):$($_.MainWindowTitle)" }) -join ' | ') + " front=" + [Cert]::Class([Cert]::GetForegroundWindow()); Shot "file-$how"
     Check "the file button by $how opens the file" ($did -and (Open-Now) -eq 'nothing' -and (Front) -match 'settings') "$(Open-Now) front=$(Front)"
     Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
   }
@@ -183,7 +184,8 @@ if ($Part -contains 'shortcuts') {
   Loom settings 900; Page-Now 'Shortcuts'
   $records = @((State).tab | Where-Object Tap -match '^Tap\.Record' | ForEach-Object Tap)
   Check 'all the commands are listed' ($records.Count -eq 57) $records.Count
-  foreach ($t in $records) {
+  $some = @($records | Select-Object -Skip $From -First ($To - $From))
+  foreach ($t in $some) {
     $null = $t -match '^Tap\.Record \{ 0: (.*) \}$'; $name = Command-Name $Matches[1]
     $did = By-Mouse $t
     Check "record $name by click" ($did -and (State).hand -match 'recording Option\.Some') (State).hand
@@ -193,12 +195,13 @@ if ($Part -contains 'shortcuts') {
     Check "record $name cleared by Backspace" ((File-Now) -notmatch "ctrl\+alt\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') ((File-Now) -replace "`r?`n", ' | ')
     Set-Content $Toml '[look]'; Start-Sleep -Milliseconds 500
   }
-  foreach ($t in $records) {
+  foreach ($t in $some) {
     $did = By-Keys $t
     $rec = (State).hand -match 'recording Option\.Some'
     Tap 0x1B; Start-Sleep -Milliseconds 300
     Check "record $t by keys, Esc leaves it" ($did -and $rec -and (State).hand -match 'recording Option\.None' -and (Open-Now) -match '^settings') "$did $rec $(Open-Now)"
   }
+  if ($From -eq 0) {
   $find = 'Tap.Record { 0: Command.Search }'
   [void](By-Mouse $find); Chord @(0x11, 0x12) 0x78; Start-Sleep -Milliseconds 700; Tap 0x1B; Start-Sleep -Milliseconds 700
   Chord @(0x11, 0x12) 0x78; Start-Sleep -Milliseconds 900
@@ -214,6 +217,7 @@ if ($Part -contains 'shortcuts') {
   [void](By-Mouse 'Tap.Record { 0: Command.Mosaic }'); [void](By-Mouse 'Tap.Put { path: keys.mod, raw: "ctrl+alt" }')
   Chord @(0x11, 0x12) 0x20; Start-Sleep -Milliseconds 900
   Check 'recording goes on after changing your key' ((Open-Now) -match '^settings' -and (File-Now) -match '"ctrl\+alt\+space"\s*=\s*"mosaic"') "$(Open-Now) $((File-Now) -replace "`r?`n", ' | ')"
+  }
   Ensure-Nothing; Set-Content $Toml '[look]'; Start-Sleep 1
   "shortcuts: $($script:good) ok, $($script:bad) failed so far"
 }
