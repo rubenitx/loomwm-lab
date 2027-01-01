@@ -1,2 +1,2 @@
-& ./hung.ps1 
+& ./zoomed.ps1 
 "script exit: $LASTEXITCODE"
