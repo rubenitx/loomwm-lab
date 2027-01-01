@@ -1,2 +1,2 @@
-& ./places.ps1 -Exes new
+& ./locked.ps1 
 "script exit: $LASTEXITCODE"
