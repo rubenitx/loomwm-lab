@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part welcome,clock,search,islands
+& ./hung.ps1 
 "script exit: $LASTEXITCODE"
