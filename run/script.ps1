@@ -1,2 +1,2 @@
-& ./clicks.ps1 
+& ./remind.ps1
 "script exit: $LASTEXITCODE"
