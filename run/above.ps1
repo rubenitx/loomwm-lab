@@ -33,8 +33,9 @@ foreach ($exe in $Exes) {
   Loom focus-first 500; Loom workspace-2 800; Loom workspace-1 1000; Say 'back from another workspace' (Up) "keyboard on $(Front)"
   Shot "$exe-over"
   Loom focus-first 600; Loom fullscreen 1200; Say 'full screen covers it' (-not (Up)) "keyboard on $(Front)"; Loom fullscreen 1200; Say 'and out of full screen it is back' (Up) ''
+  Loom search 500; [System.Windows.Forms.SendKeys]::SendWait('Owner'); Start-Sleep -Milliseconds 500; Tap 0x0D; Start-Sleep 1; $f = Front
   Set-Content "$env:TEMP\dlg.flag" 1; Start-Sleep 2; $d = [Cert]::FindWindowW([NullString]::Value, 'Its dialog'); $q = [int[]]::new(4); [void][Cert]::GetWindowRect($d, $q)
-  $o = @((State).seats | Where-Object Title -eq 'Owner')[0]; [void][Cert]::SetForegroundWindow($d); Start-Sleep 1; [void][Cert]::GetWindowRect($d, $q); Say 'a dialog of the strip is over it' ((At ([int](($q[0] + $q[2]) / 2)) ([int](($q[1] + $q[3]) / 2))) -eq $d) "dialog at $($q -join ',')"
+  $o = @((State).seats | Where-Object Title -eq 'Owner')[0]; Say 'a dialog of the strip is over it' ((At ([int](($q[0] + $q[2]) / 2)) ([int](($q[1] + $q[3]) / 2))) -eq $d) "dialog at $($q -join ','), its window had the keyboard: $f, now $(Front)"
   [void][Cert]::PostMessageW($d, 0x10, $Z, $Z); Start-Sleep 1
   Loom focus-first 500; Loom quit 2500; Start-Loom $null; Loom focus-first 900; Say 'after starting again' (Up) "keyboard on $(Front)"
   "$exe | $good ok, $bad failed"; Loom quit 2000; Stop-Process $forms, $p, $own; Start-Sleep 1
