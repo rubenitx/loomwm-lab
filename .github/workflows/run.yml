@@ -1,0 +1,26 @@
+name: run
+on:
+  push:
+    branches: ['**']
+    paths: ["run/**", ".github/workflows/run.yml"]
+concurrency:
+  group: run-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: run
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Set-Location run
+          & ./script.ps1 2>&1 | Tee-Object ../out/log.txt
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: out
+          path: out
+          if-no-files-found: ignore
