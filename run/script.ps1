@@ -1,1 +1,1 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts mixed 
+& ./screens.ps1 -Bin . -Out ../out -Layouts home2left 
