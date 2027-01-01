@@ -4,7 +4,7 @@
 # pressed and nobody has the pointer. Needs lib.ps1 beside it as certify-lib.ps1.
 param([int]$Seed = 1, [double]$Minutes = 5, [int]$Every = 40)
 . ./certify-lib.ps1
-Add-Type -Namespace Cert -Name X -MemberDefinition '[DllImport("user32.dll")] public static extern bool FlashWindow(System.IntPtr h, bool i);'
+Add-Type -Namespace Cert -Name X -MemberDefinition '[DllImport("user32.dll")] public static extern bool FlashWindow(System.IntPtr h, bool i); [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h);'
 $r = New-Object System.Random $Seed
 function Roll([int]$n) { $r.Next($n) }
 function Pick($a) { $a[$r.Next($a.Count)] }
@@ -146,7 +146,12 @@ function Invariants {
     if (-not ($w[0] -lt $screen.Right -and $w[2] -gt $screen.Left -and $w[1] -lt $screen.Bottom -and $w[3] -gt $screen.Top)) { Fail "$($x.Name) is lost: at $($w -join ',') and not on the desk" }
   }
   $astray = @($s.seats | Where-Object { $_.Shown -and $_.X -lt $screen.Right -and ($_.X + $_.W) -gt 0 -and ([Math]::Abs($_.X - $_.RX) -gt 3 -or [Math]::Abs($_.Y - $_.RY) -gt 3) -and $_.Title -match '^M\d' })
-  if ($astray) { Fail "not where it says: $($astray | ForEach-Object { "$($_.Title) want $($_.X),$($_.Y) real $($_.RX),$($_.RY)" })" }
+  if ($astray) {
+    Fail "not where it says: $($astray | ForEach-Object { "$($_.Title) want $($_.X),$($_.Y) real $($_.RX),$($_.RY)" })"
+    $s.lines | Where-Object { $_ -match '^(known|monitor|open)' } | ForEach-Object { "    $_" }
+    foreach ($x in $astray) { $h = [Cert]::FindWindowW([NullString]::Value, $x.Title); $w = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $w); "    $($x.Title) rect $($w -join ',') zoomed $([Cert.X]::IsZoomed($h))" }
+    foreach ($t in 1..4) { Start-Sleep 1; "    a second later: $(((State).seats | Where-Object Title -in $astray.Title | ForEach-Object { "$($_.Title) $($_.Kind) want $($_.X),$($_.Y) $($_.W)x$($_.H) real $($_.RX),$($_.RY) $($_.RW)x$($_.RH)" }) -join ' ; ')" }
+  }
 }
 
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
