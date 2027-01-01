@@ -1,1 +1,2 @@
-& ./screens.ps1 -Bin . -Out ../out -Layouts mixed 
+& ./controls.ps1 -Part welcome,clock,search,islands
+"script exit: $LASTEXITCODE"
