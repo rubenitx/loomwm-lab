@@ -54,6 +54,10 @@ foreach ($pct in 100, 125) {
     $new = @(Wins pb | Where-Object { $_.Title -eq 'Gestion - Frame' })[0]
     if ($new) { "    recreated $($h) -> $($new.H)"; $h = $new.H; Home PB 'recreates its window' $h; Check PB P3 'one seat after recreating' (@(Seats | Where-Object Title -eq 'Gestion - Frame').Count -eq 1) 1 (Layout) }
     else { Check PB P4 'recreated window' $false 'visible' 'gone' }
+    Focus-Win $h; $c0 = LoomCpu; $w = [Px]::Get([IntPtr]$h); foreach ($i in 1..250) { Move-To ($w.X + 100 + $i * 2) ($w.Y + 300) }; "    mouse over the window in hand: $([int]((LoomCpu) - $c0)) ms of loomwm in 250 moves"
+    Tell 'nag'; Start-Sleep -Seconds 4; Home PB 'a program that insists on its place' $h
+    $w = [Px]::Get([IntPtr]$h); $s = Seat $h; Check PB P4 'one that insists floats where it wants' ($s.Kind -eq 'Floating' -and $w.X -lt 100) 'Floating at 60,60' "$($s.Kind) $($w.At)"
+    Tell 'nagoff'; Start-Sleep -Milliseconds 500; Loom float; Start-Sleep -Milliseconds 1200; Home PB 'back into the strip' $h
     Focus-Win $h; Tell 'hide'; Start-Sleep -Seconds 2
     $other = @(Wins pb | Where-Object Title -eq 'Gestion - Otra')[0]
     Check PB P3 'hidden frame leaves no hole' (@(Seats | Where-Object Title -eq 'Gestion - Frame').Count -eq 0) 'no seat for the hidden one' (Layout)

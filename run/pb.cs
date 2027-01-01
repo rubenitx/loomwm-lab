@@ -2,7 +2,7 @@
 using System; using System.IO; using System.Drawing; using System.Collections.Generic; using System.Windows.Forms;
 static class Pb {
   static Form frame, popup, other, second, splash; static string cmd; static List<Form> modal = new List<Form>();
-  static ComboBox combo; static DateTimePicker date; static ToolTip tips = new ToolTip();
+  static Timer nag; static ComboBox combo; static DateTimePicker date; static ToolTip tips = new ToolTip();
   [STAThread] static void Main(string[] args) {
     Application.EnableVisualStyles();
     cmd = args.Length > 0 ? args[0] : "pb.cmd";
@@ -54,6 +54,8 @@ static class Pb {
     else if (c == "normal") frame.WindowState = FormWindowState.Normal;
     else if (c == "full") { frame.FormBorderStyle = FormBorderStyle.None; frame.WindowState = FormWindowState.Normal; frame.WindowState = FormWindowState.Maximized; }
     else if (c == "unfull") { frame.FormBorderStyle = FormBorderStyle.Sizable; frame.WindowState = FormWindowState.Normal; }
-    else if (c == "recreate") frame.ShowInTaskbar = !frame.ShowInTaskbar;
+    else if (c == "recreate") typeof(Control).GetMethod("RecreateHandle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(frame, null);
+    else if (c == "nag") { frame.WindowState = FormWindowState.Normal; nag = new Timer { Interval = 300 }; nag.Tick += (s, e) => { if (frame.Left != 60 || frame.Top != 60) frame.SetBounds(60, 60, 640, 480); }; nag.Start(); }
+    else if (c == "nagoff") nag.Stop();
   }
 }

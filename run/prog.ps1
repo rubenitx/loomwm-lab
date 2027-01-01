@@ -109,7 +109,7 @@ function Abuse($prog, $h, [int]$cell = 0, [switch]$late) {
   [void][Px]::ShowWindowAsync($p, 6); Start-Sleep -Milliseconds 900; $s = @(Seats | Where-Object Title -eq ([Px]::Get($p).Title)); [void][Px]::ShowWindowAsync($p, 9); Home $prog 'minimised and back' $h $cell
   [void][Px]::ShowWindowAsync($p, 3); Start-Sleep -Milliseconds 1500; $s = Seat $h; $w = [Px]::Get($p); "    maximised: $($w.At) zoom=$($w.Zoom) seat=$($s.Want)"
   [void][Px]::ShowWindowAsync($p, 9); Home $prog 'maximised and back' $h $cell
-  [void][Px]::SetForegroundWindow($p); Start-Sleep -Milliseconds 300
+  [void][Fg]::SetForegroundWindow($p); Start-Sleep -Milliseconds 300
   $w = [Px]::Get($p); $tx = $w.X + [int]($w.W / 2); $ty = $w.Y + [int](14 * $script:Scale / 100); Mouse-Drag $tx $ty ($tx + 180) ($ty + 140); Home $prog 'dragged by its title bar' $h $cell
   $w = [Px]::Get($p); $ex = $w.X + $w.W + 2; $ey = $w.Y + [int]($w.Ht / 2); Mouse-Drag $ex $ey ($ex - 140) $ey; Home $prog 'dragged by its edge' $h $cell
   [void][Px]::SetWindowPos($p, [IntPtr]::Zero, 150, 150, 700, 500, 0x4014); Home $prog 'moves itself later' $h $cell
