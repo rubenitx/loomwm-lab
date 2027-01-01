@@ -354,8 +354,11 @@ if ($Part -contains 'search') {
   Add-Type -AssemblyName System.Windows.Forms
   function Type-It([string]$t) { [System.Windows.Forms.SendKeys]::SendWait(($t -replace '([+^%~(){}\[\]])', '{$1}')); Start-Sleep -Milliseconds 600 }
   foreach ($w in 'C1', 'C3', 'C2') {
-    Loom search 900; Type-It $w; Tap 0x0D; Start-Sleep -Milliseconds 900
-    Check "window $w by Enter" ((Front) -eq $w -and (Open-Now) -eq 'nothing') "$(Front) $(Open-Now)"
+    Loom search 900; Type-It $w; $before = (State).lines; Tap 0x0D
+    $trail = foreach ($t in 1..30) { Front; Start-Sleep -Milliseconds 30 }
+    $ok = (Front) -eq $w -and (Open-Now) -eq 'nothing'
+    Check "window $w by Enter" $ok "$(Front) $(Open-Now)"
+    if (-not $ok) { '  before:'; $before | Where-Object { $_ -match '^(found|typed|open|hand|[* ] w)' } | ForEach-Object { "    $_" }; "  front every 30 ms: $($trail -join ' ')"; '  after:'; (State).lines | Where-Object { $_ -match '^(open|hand|[* ] w)' } | ForEach-Object { "    $_" } }
   }
   Loom search 900; Tap 0x0D; Start-Sleep -Milliseconds 900; Check 'Enter alone goes back to the one before' ((Front) -eq 'C3') (Front)
   Loom search 900; $p = @((State).press | Where-Object Tap -match '^Tap\.Found \{ 0: 1 \}')[0]; $t = (State).found[1].Detail; Click $p.X $p.Y; Start-Sleep -Milliseconds 900
