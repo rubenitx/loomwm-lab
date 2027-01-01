@@ -1,2 +1,2 @@
-& ./zoomed.ps1 
+& ./controls.ps1 -Part keyboard
 "script exit: $LASTEXITCODE"
