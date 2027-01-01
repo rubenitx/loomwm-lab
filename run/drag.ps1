@@ -1,6 +1,6 @@
 # The gap slider dragged to its end many times, at different paces. When a drag is lost it says who had the mouse
 # and the keyboard at each step. Needs the probe build.
-param([int]$Times = 300, [int]$Seed = 1)
+param([int]$Times = 300, [int]$Seed = 1, [int]$Tail = 15)
 . ./certify-lib.ps1
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
@@ -35,4 +35,4 @@ foreach ($n in 1..$Times) {
 "$Times drags, $lost lost"
 [Cert]::Stop(); [Cert]::Report('answers'); [Cert]::Worst(6)
 Loom quit 1500; Stop-Process $forms
-Get-Content "$Out/err-*.txt" | Select-Object -Last 15
+Get-Content "$Out/err-*.txt" | Select-Object -Last $Tail
