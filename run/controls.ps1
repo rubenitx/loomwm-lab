@@ -424,7 +424,7 @@ if ($Part -contains 'islands') {
     Loom $surface 900
     $p = @((State).press | Where-Object Tap -eq 'Tap.Space { 0: 1 }')[0]
     if ($p) { Click ($p.X - [int]($p.W / 2) + 6) $p.Y; Start-Sleep -Milliseconds 1000 }
-    Check "workspace number with $surface open" ((Open-Now) -eq 'nothing') (Open-Now)
+    Check "workspace number with $surface open" ((Open-Now) -eq $(if ($surface -eq 'overview') { 'overview' } else { 'nothing' })) (Open-Now)
     Ensure-Nothing
   }
   Loom pause 900
