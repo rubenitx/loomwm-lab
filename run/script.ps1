@@ -1,2 +1,2 @@
-& ./goto.ps1 
+& ./shell.ps1 
 "script exit: $LASTEXITCODE"
