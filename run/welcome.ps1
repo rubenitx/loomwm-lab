@@ -34,7 +34,8 @@ Save-Shot es-dark-2.png
 & $send '{ENTER}' 60; Record-Region 310 10 1300 900 900 t-2to3
 Strip-Shots 310 10 1300 900 5000 s3-carry
 Save-Shot es-dark-3.png
-& $send '{ENTER}' 100; Strip-Shots 310 10 1300 900 6800 s4-width
+& $send '{ENTER}' 500; Record-Region 660 30 600 330 900 t-width
+Strip-Shots 310 10 1300 900 6800 s4-width
 Save-Shot es-dark-4.png
 & $send '{ENTER}' 100; Strip-Shots 310 10 1300 900 6000 s5-down
 Save-Shot es-dark-5.png
