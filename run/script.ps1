@@ -7,8 +7,8 @@ $p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandar
 Open-Desk
 Loom focus-last; Start-Sleep -Milliseconds 800; Loom move-to-workspace-3; Start-Sleep -Milliseconds 1000; Loom workspace-1; Start-Sleep -Milliseconds 900; Loom focus-last; Start-Sleep -Milliseconds 800; Loom move-to-workspace-2; Start-Sleep -Milliseconds 1000; Loom workspace-1; Start-Sleep -Milliseconds 800; Loom focus-first; Start-Sleep -Milliseconds 900
 Move-To 300 700
-foreach ($s in 100, 150, 125) {
-  [Dpi]::Scale('\\.\DISPLAY1', $s); Start-Sleep -Milliseconds 900; Save-Shot "k$s-during.png"; Start-Sleep -Milliseconds 3200
+foreach ($s in 100, 150, 125, 100, 200) {
+  [Dpi]::Scale('\\.\DISPLAY1', $s); Start-Sleep -Milliseconds 900; Save-Shot "k$s-during.png"; Start-Sleep -Milliseconds 4200
   Save-Shot "k$s-rest.png"; & ./loomc.exe state | Where-Object { $_ -notmatch '^monitor' } | ForEach-Object { "  $s $_" }
   Loom overview; Start-Sleep -Milliseconds 1700; Save-Shot "k$s.png"; & $send '{ESC}' 900
 }
