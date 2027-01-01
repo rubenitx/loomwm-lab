@@ -24,18 +24,24 @@ function Px($h) {
   $g.CopyFromScreen($r[0] - 2, $y, 0, 0, $b.Size); (0..4 | ForEach-Object { '{0:x6}' -f ($b.GetPixel($_, 0).ToArgb() -band 0xFFFFFF) }) -join ' '
 }
 function Paint($h, [uint32]$color) { $c = $color; [Z.U]::DwmSetWindowAttribute($h, 34, [ref]$c, 4) }
-foreach ($x in @{ n = 'C1'; h = $c1 }, @{ n = 'Wave'; h = $wave }) {
-  $h = $x.h; [void][Z.U]::MoveWindow($h, 300, 200, 900, 600, $true); Start-Sleep 1
-  $t = [int[]]::new(1); $e = [Z.U]::DwmGetWindowAttribute($h, 37, $t, 4); $p = [int[]]::new(1); $e2 = [Z.U]::DwmGetWindowAttribute($h, 33, $p, 4)
-  "== $($x.n) class $([Cert]::Class($h)) style {0:x8} ex {1:x8} border thickness $($t[0]) ({2:x8}) corners $($p[0]) ({3:x8})" -f [Z.U]::GetWindowLongPtrW($h, -16).ToInt64(), [Z.U]::GetWindowLongPtrW($h, -20).ToInt64(), $e, $e2
-  [void][Cert]::SetForegroundWindow($h); Start-Sleep 2
-  "  as it is            $(Px $h)"
-  "  painted green: {0:x8}" -f (Paint $h 0x0000FF00)
-  foreach ($ms in 60, 300, 1000, 2500) { Start-Sleep -Milliseconds $ms; "  +$ms  $(Px $h)" }
-  [void][Cert]::SetForegroundWindow($c1); Start-Sleep -Milliseconds 700; if ($x.n -eq 'C1') { [void][Cert]::SetForegroundWindow($wave); Start-Sleep -Milliseconds 700 }
-  "  out of the foreground  $(Px $h)"
-  [void][Cert]::SetForegroundWindow($h); foreach ($ms in 60, 300, 1000) { Start-Sleep -Milliseconds $ms; "  in front again +$ms  $(Px $h)" }
-  "  painted again: {0:x8}" -f (Paint $h 0x0000FF00); foreach ($ms in 60, 300, 1000) { Start-Sleep -Milliseconds $ms; "  +$ms  $(Px $h)" }
-  Shot "edge-$($x.n)"
+function Say([string]$what, $h) { Start-Sleep -Milliseconds 250; "  {0,-44} {1}" -f $what, (Px $h) }
+$h = $wave
+[void][Cert]::SetForegroundWindow($h); Start-Sleep 1
+[void](Paint $h 0x0000FF00); Say 'painted' $h
+[void][Z.U]::SetWindowPos($h, [IntPtr]::Zero, 200, 150, 0, 0, 0x15); Say 'moved' $h
+[void](Paint $h 0x0000FF00); [void][Z.U]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, 1000, 700, 0x16); Say 'resized' $h
+[void](Paint $h 0x0000FF00); [void][Z.U]::SetWindowPos($h, [IntPtr]::Zero, 100, 2000, 900, 700, 0x14); Start-Sleep -Milliseconds 300; [void][Z.U]::SetWindowPos($h, [IntPtr]::Zero, 100, 100, 900, 700, 0x14); Say 'out of the screen and back' $h
+[void][Z.U]::SetWindowPos($h, [IntPtr]::Zero, 100, 2000, 900, 700, 0x14); Start-Sleep -Milliseconds 300; [void](Paint $h 0x0000FF00); [void][Z.U]::SetWindowPos($h, [IntPtr]::Zero, 100, 100, 900, 700, 0x14); Say 'painted while out, then back' $h
+[void](Paint $h 0x0000FF00); [void][Cert]::ShowWindow($h, 6); Start-Sleep 1; [void][Cert]::ShowWindow($h, 9); Say 'minimised and back' $h
+"== with loomwm"
+Start-Loom "[look]`nappearance = `"dark`""
+& "$Bin\loomc.exe" state | Select-String 'Kind'
+foreach ($i in 1..3) {
+  Loom focus-first 1200; $f = [Cert]::GetForegroundWindow(); "  front $([Cert]::Title($f))"; Say "focus-first #$i" $f
+  Loom focus-right 1200; $f = [Cert]::GetForegroundWindow(); "  front $([Cert]::Title($f))"; Say "focus-right #$i" $f
 }
-Stop-Process $forms; Get-Process Wave | Stop-Process -Force
+Say 'Wave now' $wave; [void](Paint $wave 0x0000FF00); Say 'Wave painted by hand' $wave
+Loom focus-first 1200; Loom focus-right 1200; Loom focus-first 1200; Say 'Wave after going and coming' $wave; Say 'C1' $c1
+Shot 'edge-loom'
+Loom quit 1500; Stop-Process $forms; Get-Process Wave | Stop-Process -Force
+"--- log"; Get-Content ../out/err-*.txt | Select-Object -Last 40
