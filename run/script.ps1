@@ -5,15 +5,13 @@ Start-Process notepad; Start-Sleep -Milliseconds 400; Start-Process explorer C:\
 Start-Sleep -Seconds 4
 $p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandardError ../out/err.txt
 Start-Sleep -Milliseconds 2500
-Save-Shot s1.png; Front; Loom dump
-Loom focus-left; Record-Region 0 0 1920 1080 700 b
-Loom dump; Front
-Loom workspace-2; Start-Sleep -Milliseconds 800; Save-Shot s2.png
-Loom workspace-1; Start-Sleep -Milliseconds 800; Save-Shot s3.png
-Loom dump; Show-Usage $p 'loomwm'
-Start-Sleep -Seconds 5; Show-Usage $p 'loomwm +5s idle'
+Show-Usage $p 'started'; Start-Sleep -Seconds 4; Show-Usage $p '+4s idle'
+Loom focus-right; Record-Region 0 0 1920 400 600 r
+Loom width-next; Record-Region 0 0 1920 400 600 w
+Loom workspace-2; Record-Region 0 0 1920 400 600 s
+Loom workspace-1; Record-Region 0 0 1920 400 600 t
+Loom dump; Start-Sleep -Milliseconds 300; Show-Usage $p 'after'
 Loom quit
 $p.WaitForExit(5000) | Out-Null
 "exit: $($p.ExitCode)"
-Save-Shot s4.png
 Get-Content ../out/err.txt
