@@ -266,35 +266,43 @@ if ($Part -contains 'keyboard') {
 if ($Part -contains 'welcome') {
   '=== every step of the welcome'
   Ensure-Nothing
-  $steps = 'Hello', 'Walk', 'Carry', 'Down', 'Find', 'Choose', 'Done'
+  $steps = 'Hello', 'Open', 'Walk', 'Carry', 'Width', 'Down', 'Find', 'Light', 'Done'
+  $usual = @{ 'layout.default_width' = '0.5'; 'layout.solo' = 'true'; 'look.appearance' = '"auto"'; 'look.light' = '"app"'; 'look.focus' = '"thread"'; 'look.motion' = '1.0'; 'taskbar.style' = '"default"'; 'keys.mod' = '"alt"' }
+  function Choices([string]$how, [string]$step) {
+    foreach ($t in @((State).tab | Where-Object Tap -match '^Tap\.(Put|Autostart|DoubleTap)' | ForEach-Object Tap)) {
+      $before = "$(File-Now)$(Autostart-On)"
+      $did = if ($how -eq 'mouse') { By-Mouse $t } else { By-Keys $t }
+      Start-Sleep -Milliseconds 300
+      $now = "$(File-Now)$(Autostart-On)"
+      $fits = if ($t -match '^Tap\.Put \{ path: ([\w.]+), raw: (.*) \}$') { (Has $Matches[1] $Matches[2]) -or $usual[$Matches[1]] -eq $Matches[2] } else { $now -ne $before }
+      Check "$step choice $t by $how" ($did -and $fits -and (Open-Now) -eq "welcome Step.$step") "$did $(Open-Now) $($now -replace "`r?`n", ' | ')"
+      if ($t -match 'Autostart') { $u = @((State).tab | Where-Object Tap -match '^Tap\.Autostart')[0].Tap; [void](By-Mouse $u) }
+    }
+    Set-Content $Toml '[look]'; Start-Sleep 1
+  }
   foreach ($how in 'mouse', 'keys', 'enter', 'arrows') {
     Loom welcome 900
-    foreach ($i in 0..5) {
+    if ($how -in 'mouse', 'keys') { Choices $how 'Hello' }
+    foreach ($i in 0..7) {
+      $step = $steps[$i + 1]
       switch ($how) { 'mouse' { [void](By-Mouse 'Tap.Next { 0: 1 }') } 'keys' { [void](By-Keys 'Tap.Next { 0: 1 }') } 'enter' { Tap 0x0D; Start-Sleep -Milliseconds 700 } 'arrows' { Tap 0x27; Start-Sleep -Milliseconds 700 } }
-      Check "welcome on to $($steps[$i + 1]) by $how" ((Open-Now) -eq "welcome Step.$($steps[$i + 1])") (Open-Now)
-      if ($steps[$i + 1] -eq 'Walk') { Chord @(0x12) 0x25; Start-Sleep -Milliseconds 400; Chord @(0x12) 0x27; Start-Sleep -Milliseconds 400; Check "practising stays in the welcome by $how" ((Open-Now) -eq 'welcome Step.Walk') (Open-Now) }
-      if ($steps[$i + 1] -eq 'Find') { Chord @(0x12) 0x20; Start-Sleep -Milliseconds 700; Check "the search of the welcome is on the drawing by $how" ((Open-Now) -eq 'welcome Step.Find') (Open-Now); Chord @(0x12) 0x20; Start-Sleep -Milliseconds 500 }
-      if ($steps[$i + 1] -eq 'Choose' -and $how -in 'mouse', 'keys') {
-        foreach ($t in @((State).tab | Where-Object Tap -match '^Tap\.(Put|Autostart|Remap)' | ForEach-Object Tap)) {
-          $before = "$(File-Now)$(Autostart-On)"
-          $did = if ($how -eq 'mouse') { By-Mouse $t } else { By-Keys $t }
-          $now = "$(File-Now)$(Autostart-On)"
-          $already = $t -match 'raw: "(alt|auto)"'
-          Check "welcome choice $t by $how" ($did -and ($already -or $now -ne $before)) ($now -replace "`r?`n", ' | ')
-          if ($t -match 'Autostart') { $u = @((State).tab | Where-Object Tap -match '^Tap\.Autostart')[0].Tap; [void](By-Mouse $u) }
-        }
-        Set-Content $Toml '[look]'; Start-Sleep 1
+      Check "welcome on to $step by $how" ((Open-Now) -eq "welcome Step.$step") (Open-Now)
+      if ($step -in 'Walk', 'Carry') { Chord @(0x12) 0x25; Start-Sleep -Milliseconds 400; Chord @(0x12, 0x10) 0x27; Start-Sleep -Milliseconds 400; Check "practising stays in $step by $how" ((Open-Now) -eq "welcome Step.$step") (Open-Now) }
+      if ($step -eq 'Find') { Chord @(0x12) 0x20; Start-Sleep -Milliseconds 700; Check "the search of the welcome is on the drawing by $how" ((Open-Now) -eq 'welcome Step.Find') (Open-Now); Chord @(0x12) 0x20; Start-Sleep -Milliseconds 500 }
+      if ($how -in 'mouse', 'keys') {
+        foreach ($t in @((State).press | Where-Object Tap -match '^Tap\.(Try|Another)' | ForEach-Object Tap | Select-Object -Unique)) { [void](By-Mouse $t); Check "$step pressed $t" ((Open-Now) -eq "welcome Step.$step") (Open-Now) }
+        Choices $how $step
       }
     }
     if ($how -in 'mouse', 'keys') {
-      foreach ($i in 5..0) {
+      foreach ($i in 7..0) {
         if ($how -eq 'mouse') { [void](By-Mouse 'Tap.Next { 0: -1 }') } else { [void](By-Keys 'Tap.Next { 0: -1 }') }
         Check "welcome back to $($steps[$i]) by $how" ((Open-Now) -eq "welcome Step.$($steps[$i])") (Open-Now)
       }
       $did = if ($how -eq 'mouse') { By-Mouse 'Tap.Close' } else { By-Keys 'Tap.Close' }
       Check "welcome skipped by $how" ($did -and (Open-Now) -eq 'nothing' -and (Front) -ne 'loomwm search') "$(Open-Now) $(Front)"
     } else {
-      if ($how -eq 'arrows') { Tap 0x25; Start-Sleep -Milliseconds 600; Check 'left goes back' ((Open-Now) -eq 'welcome Step.Choose') (Open-Now); Tap 0x27; Start-Sleep -Milliseconds 600 }
+      if ($how -eq 'arrows') { Tap 0x25; Start-Sleep -Milliseconds 600; Check 'left goes back' ((Open-Now) -eq 'welcome Step.Light') (Open-Now); Tap 0x27; Start-Sleep -Milliseconds 600 }
       Tap 0x0D; Start-Sleep -Milliseconds 900
       Check "welcome finished by $how" ((Open-Now) -eq 'nothing') (Open-Now)
     }
