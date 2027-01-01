@@ -21,7 +21,7 @@ foreach ($culture in 'es-ES', 'en-US') {
   "=== $culture"
   $forms = Forms 'github.com - Notas de la casa,Bloqueador de pruebas'
   Set-Content "$env:LOCALAPPDATA\loomwm\timer.txt" '' -ErrorAction SilentlyContinue
-  Start-Loom
+  Start-Loom $(if ($en) { "[look]`nappearance = `"dark`"" } else { '[look]' })
   $asks = if ($en) { '20% of 350', '5 km to miles', '72 f', 'timer 5 pasta', 'shut down', 'bin' } else { '20% de 350', '350 + 21%', '1/0', '123456789*987654321', '5 km en millas', '72 f', '180 cm a pies', '3 h en min', '2 GB a MB', '10 min', 'temporizador 25', '1 h 30', 'timer 5 pasta', 'github.com', 'C:\Windows', 'bloquear', 'suspender', 'wifi', 'papelera', 'recortar', 'zzzz' }
   $n = 0
   foreach ($a in $asks) {
@@ -52,6 +52,12 @@ foreach ($culture in 'es-ES', 'en-US') {
     Check 'a held Enter only asks' ((Open-Now) -match '^search' -and (In-Bin) -eq $had) "$(Open-Now) $(In-Bin)/$had"
     Tap 0x0D; Start-Sleep -Seconds 3
     Check 'the second Enter empties the bin' ($had -gt 0 -and (In-Bin) -eq 0 -and (Open-Now) -match '^nothing') "$(In-Bin)/$had $(Open-Now)"
+    # The second click of a double one is no yes.
+    Set-Content "$env:TEMP\for-the-bin.txt" 'x'
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile("$env:TEMP\for-the-bin.txt", 'OnlyErrorDialogs', 'SendToRecycleBin')
+    Ask 'vaciar'; $p = (Presses '^Tap\.Found \{ 0: 0 \}')[0]; Click $p.X $p.Y; Button 2; Button 4; Start-Sleep -Seconds 2
+    Check 'a double click only asks' ((Open-Now) -match '^search' -and (In-Bin) -eq 1) "$(Open-Now) $(In-Bin)"
+    Tap 0x1B; Start-Sleep -Milliseconds 500
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
     foreach ($p in @(@('oscuro', 0), @('claro', 1))) {
       Ask "windows en $($p[0])"; Tap 0x0D; Start-Sleep -Seconds 2; Shot "windows-$($p[0])"
@@ -86,6 +92,7 @@ foreach ($culture in 'es-ES', 'en-US') {
   $w = [Diagnostics.Stopwatch]::StartNew(); while (-not (Presses '^Tap\.Silence').Count -and $w.ElapsedMilliseconds -lt 15000) { Start-Sleep -Milliseconds 100 }
   Start-Sleep -Milliseconds 200; Shot "$tag-time-up-1"; Start-Sleep -Milliseconds 420; Shot "$tag-time-up-2"; Start-Sleep -Seconds 6; Shot "$tag-time-up-still"
   Check "$tag it rings and is no longer kept" ((Presses '^Tap\.Silence').Count -gt 0 -and (Timer-File) -eq '') (Timer-File)
+  # Over a search too, where there is room for both.
   [void](Press-Tap '^Tap\.Silence'); Check "$tag a press folds it" ((Presses '^Tap\.Silence').Count -eq 0); Shot "$tag-folded"
   if (-not $en) {
     Ask 'temporizador 2 s'; Tap 0x0D; Start-Sleep -Seconds 4; $there = (Presses '^Tap\.Silence').Count; Start-Sleep -Seconds 30
@@ -95,6 +102,7 @@ foreach ($culture in 'es-ES', 'en-US') {
     Start-Sleep 3; "memory after 200 searches: $m -> $(Memory-Kb) KB"
     $m = Memory-Kb
     foreach ($i in 1..200) { Loom search 60; [System.Windows.Forms.SendKeys]::SendWait('timer 30 s'); Start-Sleep -Milliseconds 80; Tap 0x0D 10; Start-Sleep -Milliseconds 60 }
+    # One rings over a narrow screen's search only once it folds.
     Start-Sleep 40; "memory after 200 timers: $m -> $(Memory-Kb) KB"
     # A low screen.
     Set-DisplayResolution -Width 1024 -Height 768 -Force 2>&1 | Out-Null; Start-Sleep 3
@@ -110,5 +118,8 @@ foreach ($culture in 'es-ES', 'en-US') {
   Loom quit 1500; Stop-Process $forms -ErrorAction SilentlyContinue
   Get-Process msedge, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
 }
+# Locking, last of all: nothing can be looked at afterwards.
+Set-Culture es-ES; Start-Loom; Ask 'bloquear'; Tap 0x0D; Start-Sleep -Seconds 4
+Check 'Lock locks' (@(Get-Process LogonUI -ErrorAction SilentlyContinue).Count -gt 0) "front=$(Front)"
 "answers: $($script:good) ok, $($script:bad) failed"
 Get-ChildItem "$Out\err-*.txt" | ForEach-Object { Get-Content $_ | Select-String 'trap|panic|abort|assert' | Select-Object -First 5 }
