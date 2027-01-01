@@ -1,6 +1,6 @@
-# Bench for keyboard and mouse (I1-I7). Needs input-probe.ps1 beside it, and a loomwm built with
-# remap capslock=ctrl, natural_scroll, double_tap ctrl=search (--plain: no settings; --other:
-# mod=win, remap ctrl=shift). Settings are not read from a file yet: pass them in app/main.blood.
+# Bench for keyboard and mouse (I1-I7). Needs input-probe.ps1 beside it. Start-Loom writes the
+# settings of each part: remap capslock=ctrl, natural_scroll and double_tap ctrl=search, none
+# (--plain), or mod=win and remap ctrl=shift (--other).
 . ./lib.ps1
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
@@ -38,7 +38,9 @@ function Said($log) { if (Test-Path $log) { Get-Content $log } }
 function Clear-Said { Remove-Item A.log, B.log -ErrorAction SilentlyContinue }
 function InMenu($title) { $id = 0; $t = $N::GetWindowThreadProcessId((Win $title), [ref]$id); $g = [int[]]::new(18); $g[0] = 72; [void]$N::GetGUIThreadInfo($t, $g); ($g[1] -band 4) -ne 0 }
 function Start-Loom($how) {
-  $a = @('--log'); if ($how) { $a += $how }
+  $a = @('--log')
+  New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
+  Set-Content "$env:APPDATA\loomwm\settings.toml" $(switch ($how) { '--plain' { "[look]" } '--other' { "[keys]`nmod = 'win'`n[input]`nremap = { ctrl = 'shift' }" } default { "[input]`nnatural_scroll = true`nremap = { capslock = 'ctrl' }`ndouble_tap = { ctrl = 'search' }" } })
   $script:p = Start-Process ./loomwm.exe -ArgumentList $a -PassThru -NoNewWindow -RedirectStandardError ../out/err.txt
   Start-Sleep -Milliseconds 3500
 }
