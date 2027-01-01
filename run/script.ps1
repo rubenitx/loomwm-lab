@@ -81,7 +81,7 @@ Focus 'ProbeA'; Start-Sleep -Milliseconds 600; $m = Mid 'ProbeA'; At $m[0] $m[1]
 Start-Sleep 1; Show 'ProbeA'; Show 'ProbeB'
 Clear-Said; $m = Mid 'ProbeA'; $b = Mid 'ProbeB'; At $m[0] $m[1]
 Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Loom dump; Start-Sleep -Milliseconds 300; Glide $m[0] $m[1] ($b[0]+150) $b[1]; Start-Sleep -Milliseconds 100; "tiled, mid-drag: $(Show 'ProbeA')"; Button 4; Up 0xA4; Start-Sleep 1
-"tiled, dropped to the right of B: $(Show 'ProbeA') | $(Show 'ProbeB')"
+Loom dump; Start-Sleep -Milliseconds 300; "tiled, dropped to the right of B: $(Show 'ProbeA') | $(Show 'ProbeB')"
 Focus 'ProbeA'; Loom float; Start-Sleep 1; "floated: $(Show 'ProbeA')"
 $m = Mid 'ProbeA'; At $m[0] $m[1]; Down 0xA4; Start-Sleep -Milliseconds 150; Button 2; Glide $m[0] $m[1] ($m[0]+200) ($m[1]+100); Button 4; Up 0xA4; Start-Sleep 1
 "floating, moved by +200,+100: $(Show 'ProbeA')"
