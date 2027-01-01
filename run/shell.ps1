@@ -14,7 +14,7 @@ foreach ($exe in 'old', 'new') {
   Loom fullscreen 1200; Say 'full screen' 'H1'
   Restart-Explorer; Say 'explorer started again' 'H1'; Shot "$exe-restarted"
   Loom fullscreen 1200; Say 'out of full screen' 'H1'
-  Loom fullscreen 1200; Loom focus-first 1200; "$exe | another window: bottom $(At-Bottom), front $(Front)"
+  Loom fullscreen 1200; Loom focus-last 1200; Loom focus-left 1200; "$exe | another window: bottom $(At-Bottom), front $(Front)"
   [void][Cert]::SetForegroundWindow($h); Start-Sleep 1; Loom fullscreen 1200
   # Maximised while it does not answer.
   foreach ($case in 'maximised while it hangs', 'maximised in full screen', 'maximised while it hangs, explorer again') {
