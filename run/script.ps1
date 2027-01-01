@@ -1,2 +1,1 @@
-& ./monkey.ps1 -Seed 52 -Minutes 5
-"script exit: $LASTEXITCODE"
+& ./screens.ps1 -Bin . -Out ../out -Layouts workmiddle -Only programs,changes
