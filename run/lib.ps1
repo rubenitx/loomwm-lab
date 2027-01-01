@@ -33,7 +33,7 @@ Add-Type -Namespace Lab -Name U -MemberDefinition @"
 [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
 [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(System.IntPtr h, System.Text.StringBuilder s, int n);
 "@
-$Commands = @('focus-left','focus-right','focus-up','focus-down','move-left','move-right','move-up','move-down','focus-first','focus-last','workspace-next','workspace-previous','workspace-back','monitor-next','move-to-monitor-next','stack','unstack','width-next','width-previous','wider','narrower','taller','shorter','wide','fullscreen','center','even-out','mosaic','float','pocket','close','overview','search','settings','welcome','pause','reload','quit') + (1..9 | % { "workspace-$_" }) + (1..9 | % { "move-to-workspace-$_" })
+$Commands = @('focus-left','focus-right','focus-up','focus-down','move-left','move-right','move-up','move-down','focus-first','focus-last','workspace-next','workspace-previous','workspace-back','monitor-next','move-to-monitor-next','stack','unstack','width-next','width-previous','wider','narrower','taller','shorter','wide','fullscreen','center','even-out','mosaic','float','pocket','close','overview','search','settings','welcome','pause','reload','quit','clock') + (1..9 | % { "workspace-$_" }) + (1..9 | % { "move-to-workspace-$_" })
 function Loom([string]$Name) {
   $h = [Lab.U]::FindWindowW('loomwm', 'loomwm control')
   $i = [array]::IndexOf($Commands, $Name)
