@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part keyboard,clock,search
+& ./controls.ps1 -Part shortcuts,search
 "script exit: $LASTEXITCODE"
