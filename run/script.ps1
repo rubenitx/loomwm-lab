@@ -1,2 +1,2 @@
-& ./controls.ps1 clock,search,islands
+& ./java.ps1 
 "script exit: $LASTEXITCODE"
