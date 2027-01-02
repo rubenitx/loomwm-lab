@@ -458,10 +458,11 @@ function Walk-Drags {
       }
       # Floating across, then back to its column.
       if (Go-To $from.Name) {
-        $t = (Focused).Title; Loom float; Start-Sleep -Milliseconds 800
+        $t = (Focused).Title; $was = Show-Rect (Frame (Handle $t)); Loom float; Start-Sleep -Milliseconds 800; $was += " -> $(Show-Rect (Frame (Handle $t)))"
         Drag $t ($to.Work.X + [int]($to.Work.W / 3)) ($to.Work.Y + [int]($to.Work.H / 3))
+        $seen = @(); $w = [Diagnostics.Stopwatch]::StartNew(); foreach ($at in 0, 30, 60, 120, 250, 500, 1000) { while ($w.ElapsedMilliseconds -lt $at) { Start-Sleep -Milliseconds 5 }; $seen += Show-Rect (Frame (Handle $t)) }
         Desk-Ok "floating $t dragged $tag" -Strips
-        Check "floating $t is on the monitor it was dragged to" ((Own $t) -eq $to.Name) "$t at $(Show-Rect (Row $t).Want)"
+        Check "floating $t is on the monitor it was dragged to" ((Own $t) -eq $to.Name) "$t at $(Show-Rect (Row $t).Want), was $was, after: $($seen -join ' | ')"
         Loom float; Desk-Ok "back to a column after floating $tag"
       }
     }
