@@ -1,2 +1,2 @@
-& ./taskbar.ps1 
+& ./repo-e2e.ps1 
 "script exit: $LASTEXITCODE"
