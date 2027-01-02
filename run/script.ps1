@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part light,mouse,looks
+& ./controls.ps1 -Part mouse,light,looks
 "script exit: $LASTEXITCODE"
