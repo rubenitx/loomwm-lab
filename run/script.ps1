@@ -1,2 +1,2 @@
-& ./drag.ps1 
+& ./places.ps1 -Exes loomwm
 "script exit: $LASTEXITCODE"
