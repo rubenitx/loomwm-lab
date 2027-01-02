@@ -1,2 +1,2 @@
-& ./throw.ps1 -Exes new
+& ./media.ps1 
 "script exit: $LASTEXITCODE"
