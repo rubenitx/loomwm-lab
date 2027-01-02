@@ -829,7 +829,7 @@ function Walk-Edges {
   Set-Content $file "$had`n[layout]`ngap = 0`nedge = 0`n"; Start-Sleep -Seconds 2
   foreach ($who in 'U1', 'M1a') {
     foreach ($m in @(Screens | Sort-Object { $_.Bounds.X })) {
-      foreach ($i in 1..20) { if ((Focused).Title -eq $who) { break }; Loom $(if ($i -eq 1) { 'focus-first' } elseif ($i % 6) { 'focus-right' } else { 'monitor-next' }); Start-Sleep -Milliseconds 350 }
+      Loom "workspace-$((Row $who).Space)"; Start-Sleep -Milliseconds 900; Loom focus-first; foreach ($i in 1..8) { if ((Focused).Title -eq $who) { break }; Loom focus-right; Start-Sleep -Milliseconds 350 }
       foreach ($i in 1..8) { if ((Own $who) -eq $m.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700 }
       # Alone in a workspace of its own on that monitor.
       $alone = if ($who -eq 'U1') { 9 } else { 8 }
@@ -845,7 +845,7 @@ function Walk-Edges {
   $all = @(Screens | Sort-Object { $_.Bounds.X })
   foreach ($n in 0..($all.Count - 2)) {
     $left = $all[$n]; $right = $all[$n + 1]; if ($left.Scale -eq $right.Scale) { continue }
-    foreach ($i in 1..20) { if ((Focused).Title -eq 'U1') { break }; Loom $(if ($i -eq 1) { 'focus-first' } elseif ($i % 6) { 'focus-right' } else { 'monitor-next' }); Start-Sleep -Milliseconds 350 }
+    Loom "workspace-$((Row 'U1').Space)"; Start-Sleep -Milliseconds 900; Loom focus-first; foreach ($i in 1..8) { if ((Focused).Title -eq 'U1') { break }; Loom focus-right; Start-Sleep -Milliseconds 350 }
     foreach ($i in 1..8) { if ((Own 'U1') -eq $left.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700 }
     if ((Row 'U1').Kind -ne 'Floating') { Loom float; Start-Sleep -Milliseconds 900 }
     $g = Grip 'U1'; $f = Frame (Handle 'U1')
