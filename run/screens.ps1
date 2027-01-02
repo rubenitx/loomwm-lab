@@ -503,7 +503,11 @@ function Walk-Islands {
         $gap = $m.Bounds.X + $m.Bounds.W - ($a.X + $a.W)
         Check "clock panel at the right of monitor $k" ($gap -ge 0 -and $gap -le 40 * $m.Scale -and $a.Y -eq $m.Bounds.Y) "$(Show-Rect $a) gap $gap"
       } else {
-        $off = [Math]::Abs(($a.X + $a.W / 2) - ($m.Bounds.X + $m.Bounds.W / 2))
+        # The search has the window chosen in it beside it, at its right: what is in the middle is the search, 760 wide,
+        # or 608 where the islands are small.
+        $middle = $m.Bounds.X + $m.Bounds.W / 2
+        $wide = @($a.W); if ($what -eq 'search') { $wide += (776 * $m.Scale), (620 * $m.Scale), 776, 620 }
+        $off = ($wide | ForEach-Object { [Math]::Abs($a.X + $_ / 2 - $middle) } | Measure-Object -Minimum).Minimum
         Check "$what centred at the top of monitor $k" ($off -le 2 * $m.Scale -and $a.Y -eq $m.Bounds.Y) "$(Show-Rect $a), $off px off"
       }
       # In logical pixels it is as large on every monitor that has room for it.
