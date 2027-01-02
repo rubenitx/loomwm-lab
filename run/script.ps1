@@ -1,2 +1,2 @@
-& ./controls.ps1 settings
+& ./past.ps1 
 "script exit: $LASTEXITCODE"
