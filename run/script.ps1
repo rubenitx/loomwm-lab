@@ -1,2 +1,2 @@
-& ./drag.ps1 -Seed 5 -Times 400
+& ./births.ps1 -Exes new
 "script exit: $LASTEXITCODE"
