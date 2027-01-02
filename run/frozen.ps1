@@ -1,6 +1,7 @@
 # Explorer stands still for twenty seconds while a monitor is plugged in and taken away. Windows tells nobody of the
 # change until it gives Explorer up, some five seconds later; from then on loomwm arranges the windows by itself,
 # obeys all along, and everything is right once Explorer is back. Needs the head of room.ps1, which is copied here.
+param([switch]$Bare, [int]$Times = 1)
 . ./lib.ps1
 Add-Monitors '1920x1080' -Count 1 | Out-Null
 . ./certify-lib.ps1
@@ -116,9 +117,34 @@ function Freeze([scriptblock]$Do, [string]$What, [int]$Want) {
   Check "$($What): no window lost" (@($s.seats).Count -eq $had) "$had -> $(@($s.seats).Count)"
   "  work: $(Work)"
 }
+function Shell {
+  $p = Get-Process explorer -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) since $($_.StartTime.ToString('HH:mm:ss'))" }
+  $r = New-Object int[] 4; $t = [Cert]::FindWindowW('Shell_TrayWnd', [NullString]::Value); [void][Cert]::GetWindowRect($t, $r)
+  "explorer $($p -join ', ') | taskbar $($r -join ',') seen $([Px2]::IsWindowVisible($t)) state $([Px2]::BarState()) | work $(Work)"
+}
+Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+public static class Px2 {
+  [StructLayout(LayoutKind.Sequential)] struct D { public int cb; public IntPtr h; public uint m, e; public int l, t, r, b; public IntPtr p; }
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint m, ref D d);
+  public static int BarState() { var d = new D(); d.cb = Marshal.SizeOf(typeof(D)); return (int)SHAppBarMessage(4, ref d); }
+}
+"@
+"at the start: $(Shell)"
+if ($Bare) {
+  foreach ($i in 1..$Times) { foreach ($what in 'unplugging', 'plugging') {
+    $e = (Get-Process explorer)[0].Handle; [void][Cert]::NtSuspendProcess($e); if ($what -eq 'plugging') { Plug } else { Unplug }; Start-Sleep -Seconds 20; [void][Cert]::NtResumeProcess($e)
+    Start-Sleep -Seconds 6; "bare, 6 s after $($what): $(Shell)"; Start-Sleep -Seconds 10; "bare, 16 s after: $(Shell)"
+  } }
+  return
+}
 Start-Loom '[look]'; Loom move-to-monitor-next 1500
-Freeze { Unplug } 'unplugging' 1
-Freeze { Plug } 'plugging' 2
-Quit-Loom; Check 'the whole screens are back after leaving' ((Work) -eq $bare) "$bare -> $(Work)"
+foreach ($i in 1..$Times) {
+  Freeze { Unplug } 'unplugging' 1; "  $(Shell)"
+  Freeze { Plug } 'plugging' 2; "  $(Shell)"; Start-Sleep -Seconds 10; "  10 s later: $(Shell)"
+}
+Quit-Loom; Start-Sleep -Seconds 2; Check 'the whole screens are back after leaving' ((Work) -eq $bare) "$bare -> $(Work)"
+"after leaving: $(Shell)"
 Get-Content "$Out\err-*.txt" | Select-String 'panic|trap' | Select-Object -First 5
 "$good good, $bad bad"
