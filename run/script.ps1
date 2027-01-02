@@ -1,2 +1,2 @@
-& ./yours.ps1 
+& ./alive.ps1 
 "script exit: $LASTEXITCODE"
