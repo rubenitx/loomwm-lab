@@ -68,6 +68,8 @@ $forms = Forms ($names -join ',')
 function Windows { [IntPtr[]]@($names | ForEach-Object { [Cert]::FindWindowW([NullString]::Value, $_) }) }
 function Measure-It([string]$What, [scriptblock]$Do, [int]$Settle = 4000) {
   "--- $What"
+  $log = (Get-ChildItem "$Out\err-*.txt" | Sort-Object Name | Select-Object -Last 1).FullName
+  $had = if ($log) { @(Get-Content $log).Count } else { 0 }
   [Room]::Watch((Windows)); [Cert]::Forget(); [Cert]::Doing = $What; [Cert]::Start()
   Start-Sleep -Milliseconds 300
   & $Do
@@ -76,6 +78,11 @@ function Measure-It([string]$What, [scriptblock]$Do, [int]$Settle = 4000) {
   [Cert]::Report("loop, $What"); [Cert]::Worst(3)
   for ($i = 0; $i -lt $names.Count; $i++) { "  $($names[$i]): $($moves[$i])" }
   "  work: $(Work)"
+  # The timed build says what held the loop.
+  $new = (Get-ChildItem "$Out\err-*.txt" | Sort-Object Name | Select-Object -Last 1).FullName
+  if ($new -ne $log) { $had = 0 }
+  $kept = @(Get-Content $new | Select-Object -Skip $had | Select-String -Pattern '^(SLOW|PART) ')
+  $kept | ForEach-Object { "$_" -replace ' \[.*$', '' } | Group-Object { $_ -replace '\d+ ms', 'N ms' } | ForEach-Object { $most = ($_.Group | ForEach-Object { [int]($_ -replace '^\D+(\d+) ms.*$', '$1') } | Measure-Object -Maximum).Maximum; "  held: $($_.Count)x up to $most ms: $($_.Name)" }
 }
 function Size([string]$s, [string]$hide = 'false') { Set-Content $Toml "[island]`nsize = $s`nhide = $hide`n" }
 function Quit-Loom { Loomc quit | Out-Null; foreach ($i in 1..60) { if (-not (Get-Process loomwm -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 100 }; Start-Sleep -Milliseconds 1500 }
