@@ -1,2 +1,2 @@
-& ./controls.ps1 mouse,light,looks
+& ./controls.ps1 settings,about,looks
 "script exit: $LASTEXITCODE"
