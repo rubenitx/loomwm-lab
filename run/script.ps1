@@ -1,2 +1,2 @@
-& ./drag.ps1 -Seed 6 -Times 400
+& ./together.ps1 hide
 "script exit: $LASTEXITCODE"
