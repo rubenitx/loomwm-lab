@@ -1,2 +1,2 @@
-& ./controls.ps1 mouse,light,looks
+& ./screens.ps1 -Layouts mixed
 "script exit: $LASTEXITCODE"
