@@ -1,2 +1,2 @@
-& ./controls.ps1 mouse,light,looks
+& ./tabs.ps1 
 "script exit: $LASTEXITCODE"
