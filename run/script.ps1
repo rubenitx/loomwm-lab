@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 101
+& ./fast-reread.ps1 
 "script exit: $LASTEXITCODE"
