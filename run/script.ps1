@@ -1,2 +1,2 @@
-& ./logo.ps1 
+& ./n23.ps1 
 "script exit: $LASTEXITCODE"
