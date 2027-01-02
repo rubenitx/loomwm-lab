@@ -1,2 +1,2 @@
-& ./together.ps1 dark
+& ./throw.ps1 -Exes new
 "script exit: $LASTEXITCODE"
