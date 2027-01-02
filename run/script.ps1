@@ -1,2 +1,2 @@
-& ./carry.ps1 
+& ./monkey.ps1 -Seed 3
 "script exit: $LASTEXITCODE"
