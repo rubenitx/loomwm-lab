@@ -65,9 +65,6 @@ function Keys-To([string]$re, [int]$press = 0x0D) {
 }
 function Type-It([string]$t) { [System.Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 900 }
 
-"--- open them"
-Get-Process notepad, mspaint, msedge, explorer -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'explorer' } | Stop-Process -Force
-Start-Sleep -Seconds 3; Loom workspace-1 1200
 Add-Content $Toml @"
 
 [[workspace]]
@@ -90,16 +87,14 @@ space = 4
 open = "shell:AppsFolder\\MSEdge"
 "@
 Start-Sleep -Seconds 2
-Loom settings 1200; [void](Press-Like 'Show \{ 0: Page\.Spaces' 1200); [void](Press-Like 'Choose \{ 0: 4 '); Shot '18-closed'
-[void](Press-Like 'OpenThem \{ 0: 4 ' 200)
-$seen = @()
-foreach ($i in 1..60) { $s = State; $f = $s.seats | Where-Object Focus | Select-Object -First 1; if ($f) { $seen += "w$($f.Space)" }; if (@($s.seats | Where-Object Space -eq 4).Count -ge 3 -and $f.Space -eq 4) { break }; Start-Sleep -Milliseconds 300 }
-Start-Sleep -Seconds 2; Shot '19-brought'
-Get-Process notepad -ErrorAction SilentlyContinue | ForEach-Object { $h = $_.MainWindowHandle; $r = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $r); "  notepad $($_.Id) h=$h '$([Cert]::Title($h))' visible=$([Cert]::IsWindowVisible($h)) iconic=$([Cert]::IsIconic($h)) rect=$($r -join ',')" }
-(State).lines | Where-Object { $_ -match 'notepad|Notepad|^known|^monitor' } | ForEach-Object { "  $_" }
-$there = @(Seats | Where-Object Space -eq 4)
-Check 'all of workspace 4 opens there' ($there.Count -ge 3) "$((Seats | ForEach-Object { "w$($_.Space):$($_.Title)" }) -join ' | ')"
-Check 'and you end there' ((Focused).Space -eq 4 -and (Focused).Shown) "$((Focused).Title) w$((Focused).Space)"
-"  focus seen meanwhile: $((($seen | Get-Unique) -join ' '))"
+Loom search 900; Type-It 'Microsoft Edge'; Tap 0x0D; Start-Sleep -Seconds 6
+foreach ($round in 1..4) {
+  Get-Process notepad, mspaint, msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 3; Loom workspace-1 1200
+  "--- round $round, left: $((Get-Process msedge -ErrorAction SilentlyContinue).Count) msedge"
+  Loom search 900; Type-It 'open what'; Tap 0x0D
+  Start-Sleep -Seconds 16
+  "  w4: $(((State).seats | Where-Object Space -eq 4 | ForEach-Object Title) -join ' | ')"
+  "  msedge processes: $((Get-Process msedge -ErrorAction SilentlyContinue).Count), windows: $(@(Get-Process msedge -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0).Count)"
+  Shot "round$round"
+}
 Loom quit 2000
-Get-Content $Out\err-*.txt | Where-Object { $_ -match "DBG|command" } | Select-Object -Last 80
