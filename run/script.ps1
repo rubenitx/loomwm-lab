@@ -1,2 +1,2 @@
-& ./together.ps1 -Part sizes
+& ./yours.ps1 
 "script exit: $LASTEXITCODE"
