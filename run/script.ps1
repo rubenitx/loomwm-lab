@@ -1,2 +1,2 @@
-& ./repo-e2e.ps1 -Bin . -Out ../out
+& ./islands.ps1 main
 "script exit: $LASTEXITCODE"
