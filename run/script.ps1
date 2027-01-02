@@ -1,2 +1,2 @@
-& ./islands.ps1 
+& ./islands.ps1 -Part screens
 "script exit: $LASTEXITCODE"
