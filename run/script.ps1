@@ -1,2 +1,2 @@
-& ./together.ps1 -Part dark
+& ./answers.ps1 
 "script exit: $LASTEXITCODE"
