@@ -50,7 +50,7 @@ if ($Part -eq 'commands') {
   if ($Part -eq 'pages') {
     if (-not $N) { $N = 2000 }
     Post settings; Start-Sleep 2
-    $tabs = @((State).press | Where-Object { $_.Tap -like '*Show(*' } | Sort-Object X)
+    $tabs = @((State).press | Where-Object { $_.Tap -like 'Tap.Show *' } | Sort-Object X)
     "tabs: $($tabs.Count)"
     Res 'settings open'
     foreach ($i in 1..$N) {
@@ -113,5 +113,5 @@ if ($Part -eq 'commands') {
   }
   Loom quit 2000
 }
-Get-Content "$Out\err-*.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'trap|panic|exit code' } | Select-Object -Last 10
+Get-Content "$Out\err-*.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SLOW|trap|panic|exit code' } | Select-Object -Last 20
 Stop-Process $forms; Stop-Process -Name msedge -Force -ErrorAction SilentlyContinue

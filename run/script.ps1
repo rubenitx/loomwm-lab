@@ -1,2 +1,2 @@
-& ./fast-grow.ps1 -Part search
+& ./fast-grow.ps1 -Part songs
 "script exit: $LASTEXITCODE"
