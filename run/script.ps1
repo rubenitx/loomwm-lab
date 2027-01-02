@@ -1,2 +1,2 @@
-& ./deaf.ps1 -Seed 3 -Rounds 100
+& ./controls.ps1 keyboard,welcome
 "script exit: $LASTEXITCODE"
