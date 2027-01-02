@@ -1,3 +1,5 @@
+# The machines of GitHub may come with this dialog open.
+Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | Stop-Process -Force
 # What the program tests share: every window of a program as Windows sees it, what loomwm believes, and one line per check.
 Add-Type -TypeDefinition @"
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
