@@ -1,2 +1,2 @@
-& ./controls.ps1 about,timer,media,answers,glimpse
+& ./controls.ps1 settings
 "script exit: $LASTEXITCODE"
