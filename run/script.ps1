@@ -1,2 +1,2 @@
-& ./answers.ps1 
+& ./login.ps1 
 "script exit: $LASTEXITCODE"
