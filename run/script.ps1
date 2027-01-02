@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts home3
+& ./tabs.ps1 
 "script exit: $LASTEXITCODE"
