@@ -1,2 +1,2 @@
-& ./alive4.ps1 
+& ./media.ps1 
 "script exit: $LASTEXITCODE"
