@@ -1,2 +1,2 @@
-& ./deaf.ps1 -Seed 1 -Rounds 100
+& ./controls.ps1 settings
 "script exit: $LASTEXITCODE"
