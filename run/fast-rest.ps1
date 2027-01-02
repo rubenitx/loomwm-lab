@@ -39,18 +39,18 @@ Rest 'nine workspaces, 40 windows'
 Put '[look]'
 Loom search 900; [System.Windows.Forms.SendKeys]::SendWait('25 min'); Start-Sleep 1; Tap 0x0D; Start-Sleep 2
 Rest 'timer running'
-Loom clock 1500; Press '*Timer(*Pause)*'; Tap 0x1B; Start-Sleep 1
+Loom clock 1500; Press 'Tap.Timer*Pause*'; Tap 0x1B; Start-Sleep 1
 Rest 'timer paused'
-Loom clock 1500; Press '*Timer(*Stop)*'; Tap 0x1B; Start-Sleep 1
+Loom clock 1500; Press 'Tap.Timer*Stop*'; Tap 0x1B; Start-Sleep 1
 Loom minimize 300
 Play-Page one; Start-Sleep 4; Loom workspace-2 900
 Rest 'song playing'
-Loom clock 1500; Rest 'panel open, song playing'; Press '*Media(*Toggle)*'; Rest 'panel open, song paused'; Tap 0x1B; Start-Sleep 1
+Loom clock 1500; Rest 'panel open, song playing'; Press 'Tap.Media {*Toggle*'; Rest 'panel open, song paused'; Tap 0x1B; Start-Sleep 1
 Rest 'song paused'
-Loom clock 1500; Press '*Media(*Toggle)*'; Tap 0x1B; Start-Sleep 1
+Loom clock 1500; Press 'Tap.Media {*Toggle*'; Tap 0x1B; Start-Sleep 1
 $all = "[look]`ndim = 40`nmaterial = `"glass`"`n[mouse]`ncorner = `"overview`"`nfocus = true`n[island]`n"
 Put "$all$spaces"; Rest 'all quiet ones, song playing'
-Loom clock 1500; Press '*Media(*Toggle)*'; Tap 0x1B; Start-Sleep 1
+Loom clock 1500; Press 'Tap.Media {*Toggle*'; Tap 0x1B; Start-Sleep 1
 Rest 'all quiet ones, song paused'
 Put "${all}hide = true`n$spaces"; Rest 'all quiet ones, hidden'
 Loom search 900; [System.Windows.Forms.SendKeys]::SendWait('25 min'); Start-Sleep 1; Tap 0x0D; Start-Sleep 2
