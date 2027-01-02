@@ -7,7 +7,7 @@ param([string[]]$Part = @('matrix', 'settings', 'shortcuts', 'keyboard', 'welcom
 $Part = @($Part | ForEach-Object { $_ -split ',' })
 $script:bad = 0; $script:good = 0
 function Check([string]$What, [bool]$Ok, $Seen = '') { [Cert]::Doing = "after $What"; if ($Ok) { $script:good++ } else {
-    $script:bad++; "FAIL  $What   [$Seen]"
+    $script:bad++; "FAIL  $What   [$("$Seen" -replace '(?s)^(.{400}).+', '$1...')]"
     # What was there when it failed, to tell a fault of ours from one of the script.
     if ($script:bad -le 25) { Shot "fail-$($script:bad)"; "      open=$(Open-Now) $((State).hand) | file: $((File-Now) -replace "`r?`n", ' ')" }
   }
@@ -46,6 +46,8 @@ function By-Keys([string]$Tap, [int]$Press = 0x0D) {
   $n = @($s.tab).Count
   $at = if ($s.hand -match '^hand Option\.Some \{ \w+: (\d+) \}') { [int]$Matches[1] } else { -1 }
   if ($at -lt 0) { Tap 0x09 12; $at = 0 }
+  # Past the end, as after what it was on went away, Tab counts from the last one.
+  $at = [Math]::Min($at, $n - 1)
   $ahead = ($t.I - $at + $n) % $n
   if ($ahead -le $n / 2) { foreach ($i in 1..$ahead) { if ($ahead) { Tap 0x09 12 } } } else { Down 0x10; foreach ($i in 1..($n - $ahead)) { Tap 0x09 12 }; Up 0x10 }
   Start-Sleep -Milliseconds 300
@@ -125,8 +127,20 @@ if ($Part -contains 'settings') {
     foreach ($page in 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About', 'Strip') {
       Check "tab $page by $how" ((Act $how "Tap.Show { 0: Page.$page }") -and (Open-Now) -eq "settings Page.$page") (Open-Now)
     }
+    # A list scrolled to its end has rows out of sight behind the tabs: a click on a tab is for the tab.
+    if ($how -eq 'mouse') {
+      foreach ($page in 'Keyboard', 'Shortcuts', 'Island', 'Spaces') {
+        foreach ($to in 'Strip', 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About') {
+          if ($to -eq $page) { continue }
+          Page-Now $page; Move-To 960 500; foreach ($i in 1..25) { Wheel -120 }; Start-Sleep -Milliseconds 600
+          $did = By-Mouse "Tap.Show { 0: Page.$to }"; $h = (State).hand
+          Check "from the end of $page the tab $to is the tab" ($did -and (Open-Now) -eq "settings Page.$to" -and $h -notmatch 'recording Option\.Some|picking [1-9]') "$(Open-Now) $h"
+        }
+      }
+    }
     foreach ($page in 'Strip', 'Island', 'Light', 'General', 'Keyboard', 'Shortcuts') {
       Page-Now $page
+      Check "on $page by $how before its options" ((Open-Now) -eq "settings Page.$page") (Open-Now)
       $puts = @((State).tab | Where-Object Tap -match '^Tap\.Put ')
       $paths = @($puts | ForEach-Object { if ($_.Tap -match 'path: ([\w.]+),') { $Matches[1] } } | Select-Object -Unique | Where-Object { $_ -ne 'layout.widths' })
       foreach ($path in $paths) {
@@ -662,7 +676,7 @@ if ($Part -contains 'light') {
   $dark = Bright $px $py; Shot 'dim-70'
   Check 'and the rest is dark' ($dark -lt $lit * 0.55) "$lit -> $dark"
   Go-Page 'Light'; [void](By-Keys $dim); Tap 0x25; Tap 0x25; Start-Sleep -Milliseconds 700
-  Check 'focus by arrows' (Has 'look.dim' '68') (Table 'look')
+  Check 'focus by arrows, five at a time' (Has 'look.dim' '60') (Table 'look')
   $p = Find-Press $dim; Click ($p.X - [int]($p.W / 2) + 2) $p.Y; Start-Sleep -Milliseconds 900
   Ensure-Nothing; Loom focus-first 900
   Check 'focus clicked back to nothing, and all is lit' ((Has 'look.dim' '0') -and [Math]::Abs((Bright $px $py) - $lit) -le 4) "$(Table 'look') $(Bright $px $py) of $lit"
@@ -792,7 +806,8 @@ if ($Part -contains 'looks') {
   Loom follow 900; Loom workspace-3 900; Shot 'follow'
   $s = @(Seats | Where-Object Title -eq $who)[0]
   Check 'the window that follows is on the next workspace' ($s.Shown -and $s.Space -eq 3) (Places)
-  $p = @((State).press | Where-Object Tap -match '^Tap\.Window')[0]
+  $id = [long][Cert]::FindWindowW([NullString]::Value, $who)
+  $p = @((State).press | Where-Object Tap -eq "Tap.Window { 0: $id }")[0]
   if ($p) { Click $p.X $p.Y; Start-Sleep -Milliseconds 900 }
   Check 'its icon gives it the keyboard' ((Front) -eq $who) "$(Front), wanted $who"
   Loom follow 700; Loom float 700; Loom move-to-workspace-1 900
