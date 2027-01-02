@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 3
+& ./review-pages.ps1 
 "script exit: $LASTEXITCODE"
