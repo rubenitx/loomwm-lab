@@ -1,2 +1,2 @@
-& ./updates.ps1 
+& ./glow.ps1 
 "script exit: $LASTEXITCODE"
