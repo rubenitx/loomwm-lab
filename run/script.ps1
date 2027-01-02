@@ -6,7 +6,9 @@
 Add-Type -Namespace K -Name B -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.IntPtr extra);'
 function Send($k, $ms) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds $ms }
 function Type-Slowly([string[]]$keys, $ms) { foreach ($k in $keys) { Send $k $ms } }
-Settings "[look]`nappearance = `"dark`"`nmotion = 1.6`n[updates]`ncheck = false`n[taskbar]`nstyle = `"hidden`"`n[[workspace]]`nnumber = 1`nname = `"Web`"`n[[workspace]]`nnumber = 2`nname = `"Files`"`n[[workspace]]`nnumber = 3`nname = `"Code`""
+Settings "[look]`nappearance = `"dark`"`nmotion = 1.2`n[updates]`ncheck = false`n[taskbar]`nstyle = `"hidden`"`n[[workspace]]`nnumber = 1`nname = `"Web`"`n[[workspace]]`nnumber = 2`nname = `"Files`"`n[[workspace]]`nnumber = 3`nname = `"Code`""
+# Pages that move by themselves would make every picture of the film a new one.
+$flags += '--force-prefers-reduced-motion'
 $p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandardError ../out/err.txt; Start-Sleep -Seconds 4
 Open-Desk
 # The folder waits on a second workspace, so that there are two places to look at from the third.
@@ -30,7 +32,7 @@ Mark 'carry'; Glide 1500 1078 $from[0] $from[1] 24; Start-Sleep -Milliseconds 40
 Mark 'in'; Loom overview; Start-Sleep -Milliseconds 1500
 Mark 'glimpse'; Glide 1500 1078 $one 32 22; Start-Sleep -Milliseconds 1200; Save-Shot island.png; Glide $one 32 $two 32 10; Start-Sleep -Milliseconds 1100; Move-To 1500 1078; Start-Sleep -Milliseconds 300
 # Back among the others, the code in hand beside the pale page: what follows is seen against them.
-Mark 'back'; Loom workspace-1; Start-Sleep -Milliseconds 900; Loom focus-first; Start-Sleep -Milliseconds 400; Loom focus-right; Start-Sleep -Milliseconds 700
+Mark 'back'; Loom workspace-1; Start-Sleep -Milliseconds 900; Loom focus-first; Start-Sleep -Milliseconds 150; Loom focus-right; Start-Sleep -Milliseconds 800
 Mark 'search'; Loom search; Start-Sleep -Milliseconds 900; Send '{DOWN}' 700; Send '{DOWN}' 900
 Mark 'sum'; Type-Slowly '2', '0', '{%}', ' ', 'o', 'f', ' ', '3', '5', '0' 100; Start-Sleep -Milliseconds 1200
 Mark 'timer'; Send '{BS 10}' 250; Type-Slowly 't', 'i', 'm', 'e', 'r', ' ', '5', ' ', 't', 'e', 'a' 90; Start-Sleep -Milliseconds 800; Send '{ENTER}' 1600
