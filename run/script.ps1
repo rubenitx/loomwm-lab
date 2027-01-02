@@ -1,2 +1,2 @@
-& ./darkopen.ps1 
+& ./controls.ps1 mouse,light,looks
 "script exit: $LASTEXITCODE"
