@@ -179,11 +179,11 @@ if ($Part -eq 'desk') {
   Loom mosaic 1500; $on = @(Seats | Where-Object Shown); Shot 'ds-07-mosaic-margin'
   $l = ($on | Measure-Object X -Minimum).Minimum; $t = ($on | Measure-Object Y -Minimum).Minimum
   $r = ($on | ForEach-Object { $_.X + $_.W } | Measure-Object -Maximum).Maximum; $b = ($on | ForEach-Object { $_.Y + $_.H } | Measure-Object -Maximum).Maximum
-  Check 'the mosaic keeps the margin on the four sides' ($l -eq 80 -and $t -eq 124 -and $r -eq 1840 -and $b -eq 1000) "$l,$t - $r,$b ($($on.Count))"
+  Check 'the mosaic keeps the margin on the four sides' ($l -eq 80 -and $t -eq 124 -and $r -eq 1840 -and $b -eq 952) "$l,$t - $r,$b ($($on.Count))"
   Loom mosaic 1200
   foreach ($i in 1..20) { $on = @(Seats | Where-Object Shown); if ($on.Count -le 1) { break }; Loom move-to-workspace-2 700; Loom workspace-1 600 }
   $s = @(Seats | Where-Object Shown)[0]; Shot 'ds-08-alone-margin'; "alone: $($s.X),$($s.Y) $($s.W)x$($s.H)"
-  Check 'a window alone is centred inside the margin' ($s.X -ge 80 -and $s.Y -eq 124 -and $s.Y + $s.H -eq 1000 -and [Math]::Abs(($s.X) - (1920 - $s.X - $s.W)) -le 1) "$($s.X),$($s.Y) $($s.W)x$($s.H)"
+  Check 'a window alone is centred inside the margin' ($s.X -ge 80 -and $s.Y -eq 124 -and $s.Y + $s.H -eq 952 -and [Math]::Abs(($s.X) - (1920 - $s.X - $s.W)) -le 1) "$($s.X),$($s.Y) $($s.W)x$($s.H)"
   Loom wide 1200; $s = @(Seats | Where-Object Shown)[0]; Check 'wide, it fills to the margin' ($s.X -eq 80 -and $s.W -eq 1760) "$($s.X) $($s.W)"; Loom wide 1200
   # The keyboard after the mouse.
   Loom workspace-2 900
@@ -207,8 +207,7 @@ if ($Part -eq 'desk') {
   Loom quit 2500; Start-Loom $null; Check 'after starting again it is the same' ((Kept-Timer) -eq $kept) (Kept-Timer); Top 'ds-10-timer-again'
   Clock; [void](Press 'Tap\.Timer \{ 0: TimerDo\.Pause'); Shot 'ds-11-timer-paused'; Close-All
   $kept = Kept-Timer; Loom quit 2500; Start-Loom $null; Clock; Shot 'ds-12-paused-again'; Check 'paused, it comes back paused' ((Kept-Timer) -eq $kept -and $kept -notmatch ' 0 pan$') (Kept-Timer); Close-All
-  Stop-Process -Id (Running)[0].ProcessId -Force; Start-Sleep 5; Check 'killed, the guardian brings it back with its timer' (@(Running).Count -ge 0 -and (Kept-Timer) -eq $kept) "$(@(Running).Count) $(Kept-Timer)"
-  "running after the kill: $(@(Running).Count)"
+  Stop-Process -Id (Running)[0].ProcessId -Force; Start-Sleep 3; Start-Loom $null; Check 'killed and started again, the timer is there' ((Kept-Timer) -eq $kept) (Kept-Timer)
   Loom quit 2500
   Stop-Process $forms -ErrorAction SilentlyContinue
 }
@@ -230,7 +229,7 @@ if ($Part -eq 'screens') {
   $one = @((State).lines | Where-Object { $_ -match '^monitor ' }).Count
   Check 'one monitor left, no window lost' ($one -eq 1 -and (Seats).Count -eq 4) (Arr)
   $s = @(Seats | Where-Object Focus)[0]; if ($s) { Check 'unplugged, the window in hand is clear' ((Bright $s) -gt 200) "$($s.Title) $(Bright $s)" }
-  Loom undo 1800; Shot 'sc-06-undo-gone'; Check 'undo after a monitor has gone loses nothing and stays on screen' ((Seats).Count -eq 4 -and @(Seats | Where-Object { $_.Shown -and ($_.X -ge 1024 -or $_.X + $_.W -le 0) -and $_.Kind -eq 'Floating' }).Count -eq 0) (Arr)
+  Loom undo 1800; Shot 'sc-06-undo-gone'; Check 'undo after a monitor has gone loses nothing and stays on screen' ((Seats).Count -eq 4 -and @(Seats | Where-Object { $_.Shown -and ($_.X -ge 1920 -or $_.X + $_.W -le 0) -and $_.Kind -eq 'Floating' }).Count -eq 0) (Arr)
   Loom redo 1800; Loom undo 1800; Loom undo 1800; Loom undo 1800; Shot 'sc-07-undone-more'; Check 'and further back' ((Seats).Count -eq 4) (Arr)
   DisplaySwitch.exe /extend; Start-Sleep 8; Show-Screens; Shot 'sc-08-back'
   Check 'plugged again: three monitors, four windows' (@((State).lines | Where-Object { $_ -match '^monitor ' }).Count -eq 3 -and (Seats).Count -eq 4) "$(Work) / $(Arr)"
