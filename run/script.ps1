@@ -1,2 +1,2 @@
-& ./islands.ps1 -Part page
+& ./together.ps1 -Part hide
 "script exit: $LASTEXITCODE"
