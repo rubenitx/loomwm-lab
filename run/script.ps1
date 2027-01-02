@@ -1,2 +1,2 @@
-& ./islands.ps1 -Part screens
+& ./together.ps1 -Part sizes
 "script exit: $LASTEXITCODE"
