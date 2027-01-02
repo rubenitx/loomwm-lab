@@ -9,6 +9,7 @@ $script:bad = 0; $script:good = 0
 function Check([string]$What, [bool]$Ok, $Seen = '') { [Cert]::Doing = "after $What"; if ($Ok) { $script:good++ } else {
     $script:bad++; "FAIL  $What   [$("$Seen" -replace '(?s)^(.{400}).+', '$1...')]"
     # What was there when it failed, to tell a fault of ours from one of the script.
+    if ($script:note) { "      $($script:note)"; $script:note = '' }
     if ($script:bad -le 25) { Shot "fail-$($script:bad)"; "      open=$(Open-Now) $((State).hand) | file: $((File-Now) -replace "`r?`n", ' ')" }
   }
 }
@@ -52,7 +53,7 @@ function By-Keys([string]$Tap, [int]$Press = 0x0D) {
   if ($ahead -le $n / 2) { foreach ($i in 1..$ahead) { if ($ahead) { Tap 0x09 12 } } } else { Down 0x10; foreach ($i in 1..($n - $ahead)) { Tap 0x09 12 }; Up 0x10 }
   Start-Sleep -Milliseconds 300
   $now = (State).hand
-  if ($now -notmatch "^hand Option\.Some \{ \w+: $($t.I) \}") { "  (Tab did not get to $($t.I): $now)" | Out-Host; return $false }
+  if ($now -notmatch "^hand Option\.Some \{ \w+: $($t.I) \}") { $script:note = "Tab did not get to $($t.I) from $at of $n`: $now"; return $false }
   Tap $Press; Start-Sleep -Milliseconds 700; $true
 }
 function Act([string]$How, [string]$Tap) { if ($How -eq 'mouse') { By-Mouse $Tap } else { By-Keys $Tap } }
@@ -130,11 +131,11 @@ if ($Part -contains 'settings') {
     # A list scrolled to its end has rows out of sight behind the tabs: a click on a tab is for the tab.
     if ($how -eq 'mouse') {
       foreach ($page in 'Keyboard', 'Shortcuts', 'Island', 'Spaces') {
-        foreach ($to in 'Strip', 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About') {
-          if ($to -eq $page) { continue }
+        foreach ($tab in 'Strip', 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About') {
+          if ($tab -eq $page) { continue }
           Page-Now $page; Move-To 960 500; foreach ($i in 1..25) { Wheel -120 }; Start-Sleep -Milliseconds 600
-          $did = By-Mouse "Tap.Show { 0: Page.$to }"; $h = (State).hand
-          Check "from the end of $page the tab $to is the tab" ($did -and (Open-Now) -eq "settings Page.$to" -and $h -notmatch 'recording Option\.Some|picking [1-9]') "$(Open-Now) $h"
+          $did = By-Mouse "Tap.Show { 0: Page.$tab }"; $h = (State).hand
+          Check "from the end of $page the tab $tab is the tab" ($did -and (Open-Now) -eq "settings Page.$tab" -and $h -notmatch 'recording Option\.Some|picking [1-9]') "$(Open-Now) $h"
         }
       }
     }
@@ -501,7 +502,7 @@ function Tap-Like([string]$re) {
 # Presses what fits `re`, by `How`: mouse or keys.
 function Like([string]$How, [string]$re) {
   $t = Tap-Like $re
-  if (-not $t) { "  (nothing like $re; open=$(Open-Now))" | Out-Host; return $false }
+  if (-not $t) { $script:note = "nothing like $re"; return $false }
   Act $How $t
 }
 function Type-In([string]$t) { [System.Windows.Forms.SendKeys]::SendWait(($t -replace '([+^%~(){}\[\]])', '{$1}')); Start-Sleep -Milliseconds 900 }
@@ -555,7 +556,8 @@ if ($Part -contains 'spaces') {
     if ($put) { $did = Act $how $put; Check "a program opens there by $how" ($did -and (Becomes { (File-Now) -match "space = $n" } 'rule')) ((File-Now) -replace "`r?`n", ' | ') }
     $did = Like $how 'Yours\.Take'
     Check "and no more by $how" ($did -and (Becomes { (File-Now) -notmatch "space = $n" } 'taken')) ((File-Now) -replace "`r?`n", ' | ')
-    [void](Like $how 'Yours\.Plus'); $did = Like $how 'Yours\.Plus'
+    $a = Like $how 'Yours\.Plus'; $h = (State).hand; $did = Like $how 'Yours\.Plus'
+    if (-not $a -or (Tap-Like 'Yours\.Put ')) { $script:note = "first=$a $h then=$did $($script:note)" }
     Check "plus again closes the choice by $how" ($did -and -not (Tap-Like 'Yours\.Put ')) ''
     Shot "spaces-$how"
     # Open them: a program that is not open, and wants this workspace.
@@ -722,7 +724,8 @@ if ($Part -contains 'mouse') {
       Ensure-Nothing; Start-Sleep 1
       if ($path -eq 'mouse.focus') {
         Loom focus-first 700; $t = Seats | Where-Object { $_.Shown -and -not $_.Focus } | Select-Object -First 1
-        Move-To ($t.RX + 100) ($t.RY + 200); Start-Sleep -Milliseconds 100; Move-To ($t.RX + 160) ($t.RY + 240); Start-Sleep -Milliseconds 900
+        # From the window that has it: Windows hands it over when the pointer comes onto another.
+        $f = Focus-Seat; Move-To ($f.RX + 100) ($f.RY + 200); Start-Sleep -Milliseconds 900; Move-To ($t.RX + 100) ($t.RY + 200); Start-Sleep -Milliseconds 100; Move-To ($t.RX + 160) ($t.RY + 240); Start-Sleep -Milliseconds 900
         Check "the keyboard follows the mouse ($how)" ((Front) -eq $t.Title -and (Tracking) -eq 1) "$(Front), pointer on $($t.Title), tracking $(Tracking)"
       }
       if ($path -eq 'mouse.follow') {

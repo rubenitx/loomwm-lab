@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part spaces,yours,strip,programs
+& ./controls.ps1 -Part spaces
 "script exit: $LASTEXITCODE"
