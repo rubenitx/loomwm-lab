@@ -1,2 +1,2 @@
-& ./repo-e2e.ps1 
+& ./clock.ps1 
 "script exit: $LASTEXITCODE"
