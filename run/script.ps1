@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 901
+& ./answers.ps1 
 "script exit: $LASTEXITCODE"
