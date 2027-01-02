@@ -1,9 +1,10 @@
 # Speed of starting and of opening, old.exe (0.3.0) against new.exe on the same machine, one after the other.
 # Starting: from the process to the first answer of its main loop, which begins with the islands drawn.
 # Opening: from the command or the key to the moment the loop answers again, its first frame committed.
-param([int]$Starts = 12, [int]$Times = 25)
+param([int]$Starts = 12, [int]$Times = 25, [int]$Page = 0)
 . ./certify-lib.ps1
 Add-Type -Namespace F -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern int GetGuiResources(System.IntPtr p, int what);'
+Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
 $forms = Forms 'C1,C2,C3,C4'
 function Ctl { [Cert]::FindWindowW('loomwm', 'loomwm control') }
@@ -56,18 +57,17 @@ foreach ($round in 1, 2) {
         Tap 0x1B; Start-Sleep -Milliseconds 550
       }
     }
-    # Every page, by Tab and Enter: the tabs are the first things Tab reaches.
-    foreach ($i in 1..8) {
-      Do-It 'settings'; Start-Sleep -Milliseconds 700
+    # Every page, by Tab and Enter: the first thing Tab reaches is the cross, then the tabs in their order.
+    foreach ($i in 1..6) {
       $tabs = if ($exe -eq 'old') { 7 } else { 9 }
-      foreach ($page in 1..$tabs) {
-        foreach ($k in 1..$page) { Tap 0x09 25 }
-        Start-Sleep -Milliseconds 250
-        $t["page $page"] += , (Timed { Down 0x0D; Up 0x0D }); Start-Sleep -Milliseconds 550
-        if ($i -eq 1) { Shot "page-$exe-$page" }
-        foreach ($k in 1..$page) { Down 0x10; Tap 0x09 25; Up 0x10 }
+      foreach ($page in $(if ($Page) { @($Page) } else { 1..$tabs })) {
+        Do-It 'settings'; Start-Sleep -Milliseconds 900
+        foreach ($k in 0..$page) { Tap 0x09 25 }
+        Start-Sleep -Milliseconds 300
+        $t["page $page"] += , (Timed { Down 0x0D; Up 0x0D }); Start-Sleep -Milliseconds 700
+        if ($i -eq 1 -and $round -eq 1) { Shot "page-$exe-$page" }
+        Tap 0x1B; Start-Sleep -Milliseconds 600
       }
-      Tap 0x1B; Start-Sleep -Milliseconds 700
     }
     foreach ($k in $t.Keys | Sort-Object) { "open $round $exe $k : $(Stats $t[$k])" }
     Quit $exe
