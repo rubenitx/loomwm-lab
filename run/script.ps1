@@ -1,2 +1,2 @@
-& ./together.ps1 sizes
+& ./glow.ps1 
 "script exit: $LASTEXITCODE"
