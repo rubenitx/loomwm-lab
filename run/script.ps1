@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part matrix,welcome,islands
+& ./monkey.ps1 -Seed 4
 "script exit: $LASTEXITCODE"
