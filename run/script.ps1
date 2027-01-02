@@ -1,2 +1,2 @@
-& ./births.ps1 -Exes new
+& ./page.ps1 -Page Strip
 "script exit: $LASTEXITCODE"
