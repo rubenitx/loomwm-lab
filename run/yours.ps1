@@ -249,6 +249,12 @@ Loom settings 1500; [void](Press-Like 'Show \{ 0: Page\.Spaces' 1200); [void](Pr
 [void](Press-Like 'Here \{ 0: true' 1200); Shot '25-two-monitors'
 Check 'always on this monitor' ((File-Now) -match '(?s)number = 4.{0,80}monitor = ') (File-Now)
 Tap 0x1B; Start-Sleep -Milliseconds 900
+"--- porcelain"
+(Get-Content $Toml -Raw) -replace 'appearance = "dark"', 'appearance = "light"' | Set-Content $Toml
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 3
+Loom settings 1500; [void](Press-Like 'Show \{ 0: Page\.Spaces' 1200); [void](Press-Like 'Choose \{ 0: 4 '); Shot '26-light-spaces'
+[void](Press-Like 'Show \{ 0: Page\.Shortcuts' 1200); Shot '27-light-yours'
+[void](Press-Like 'Yours\.Add' 1500); Shot '28-light-adding'; Tap 0x1B; Start-Sleep -Milliseconds 700; Tap 0x1B; Start-Sleep -Milliseconds 900
 Loom quit 2000
 Get-Content $Out\err-*.txt -ErrorAction SilentlyContinue | Where-Object { $_ -match 'trap|panic|fail' } | Select-Object -First 10
 "good $script:good bad $script:bad"
