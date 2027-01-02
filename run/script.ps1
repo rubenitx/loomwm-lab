@@ -1,2 +1,2 @@
-& ./controls.ps1 clock,search,islands
+& ./screens.ps1 -Layouts work
 "script exit: $LASTEXITCODE"
