@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 64 -Minutes 7
+& ./editors.ps1 
 "script exit: $LASTEXITCODE"
