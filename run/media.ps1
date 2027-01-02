@@ -15,7 +15,7 @@ function Top([string]$Name, [int]$h = 110) {
 }
 function Presses($like) { @((State).press | Where-Object { $_.Tap -like $like }) }
 # The round cover of the island: the one thing to press that opens the panel and is a square of its height.
-function Cover { Presses '*Status*' | Where-Object { $_.W -ge 26 * $script:K -and $_.W -le 30 * $script:K } | Select-Object -First 1 }
+function Cover { Presses '*Status*' | Where-Object { $_.W -le 30 * $script:K -and $_.W -ge 24 } | Sort-Object W | Select-Object -First 1 }
 function Away { Move-To 960 600; Start-Sleep -Milliseconds 900 }
 function Hover { $c = Cover; if ($c) { Move-To $c.X $c.Y; Start-Sleep -Milliseconds 1200 }; $c }
 function Press-Media($which) { $p = Presses "*Media*$which*" | Select-Object -First 1; if ($p) { Click $p.X $p.Y; Start-Sleep -Milliseconds 1500; "pressed $which -> $(Titles)" } else { "NO BUTTON $which" } }
@@ -94,7 +94,7 @@ Top 'm24-porcelain'; Hover | Out-Null; Top 'm25-porcelain-hover'; $c = Cover; Cl
 Into-Page one; Tap 0x7A; Start-Sleep 2; Top 'm27-fullscreen'; Tap 0x7A; Start-Sleep 2
 
 Set-Content $Toml "[look]`nappearance = `"dark`""
-foreach ($s in @(@(1280, 720, 150), @(1920, 1080, 200), @(1920, 1080, 125))) {
+foreach ($s in @(@(1920, 1080, 150), @(2560, 1440, 200), @(1920, 1080, 125), @(1280, 720, 100))) {
   Set-DisplayResolution -Width $s[0] -Height $s[1] -Force 2>&1 | Out-Null; Start-Sleep 2
   [Dpi]::Scale($Screen, $s[2]); Start-Sleep 5
   $script:K = $s[2] / 100; $tag = "$($s[0])-$($s[2])"
@@ -118,6 +118,11 @@ $players = @(Get-AppxPackage *ZuneMusic* | ForEach-Object Name) + @(Get-Item "$e
 "11 players on this machine: $($players -join ', ')"
 $wmp = $players | Where-Object { $_ -like '*wmplayer.exe' } | Select-Object -First 1
 if ($wmp) {
+  # Without its first run questions.
+  New-Item -Force HKCU:\Software\Microsoft\MediaPlayer\Preferences | Out-Null
+  Set-ItemProperty HKCU:\Software\Microsoft\MediaPlayer\Preferences AcceptedPrivacyStatement 1 -Type DWord
+  New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\WindowsMediaPlayer | Out-Null
+  Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\WindowsMediaPlayer GroupPrivacyAcceptance 1 -Type DWord
   Start-Process $wmp -ArgumentList "`"$wav`""; Start-Sleep 12; Away
   "11 media player: cover $([bool](Cover))"; Shot 'm31-player'
   Hover | Out-Null; Top 'm32-player-hover'; "11 $(Press-Media 'Toggle')"; Top 'm33-player-paused'; Away
