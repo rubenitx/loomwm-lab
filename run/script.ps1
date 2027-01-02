@@ -1,2 +1,2 @@
-& ./together.ps1 -Part dark
+& ./together.ps1 -Part desk
 "script exit: $LASTEXITCODE"
