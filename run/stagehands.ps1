@@ -36,6 +36,8 @@ Write-Host "`n$e[90m  PS ~\loomwm>$e[0m " -NoNewline; Start-Sleep 900
 $folder = 'C:\loom'; foreach ($d in 'app', 'assets', 'cli', 'core', 'glass', 'tools', 'win') { New-Item -ItemType Directory -Force "$folder\$d" | Out-Null }; Copy-Item strip.blood.txt "$folder\core\strip.blood"; foreach ($f in 'LICENSE-APACHE', 'LICENSE-MIT', 'README.md', 'workspace.blood') { Set-Content "$folder\$f" 'x' }
 function Settings($text) { Set-Content "$env:APPDATA\loomwm\settings.toml" $text }
 function Open-Desk {
+  # The bench as it is with nothing on it: unsign.py learns from it where the machine writes on the wallpaper.
+  Save-Shot empty.png
   # One after another, so that the strip has them in this order.
   Start-Process $edge ($flags + '--new-window' + ('file:///' + (Resolve-Path notes.html).Path.Replace('\', '/'))); Start-Sleep -Seconds 8
   Start-Process C:\code\Code.exe -ArgumentList $folder, "$folder\core\strip.blood"; Start-Sleep -Seconds 13
