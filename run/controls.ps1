@@ -6,7 +6,12 @@ param([string[]]$Part = @('matrix', 'settings', 'shortcuts', 'keyboard', 'welcom
 . ./certify-lib.ps1
 $Part = @($Part | ForEach-Object { $_ -split ',' })
 $script:bad = 0; $script:good = 0
-function Check([string]$What, [bool]$Ok, $Seen = '') { [Cert]::Doing = "after $What"; if ($Ok) { $script:good++ } else { $script:bad++; "FAIL  $What   [$Seen]" } }
+function Check([string]$What, [bool]$Ok, $Seen = '') { [Cert]::Doing = "after $What"; if ($Ok) { $script:good++ } else {
+    $script:bad++; "FAIL  $What   [$Seen]"
+    # What was there when it failed, to tell a fault of ours from one of the script.
+    if ($script:bad -le 25) { Shot "fail-$($script:bad)"; "      open=$(Open-Now) $((State).hand) | file: $((File-Now) -replace "`r?`n", ' ')" }
+  }
+}
 function File-Now { "$(Get-Content $Toml -Raw)" }
 # A key under its own table: `focus` is one thing of the light and another of the mouse.
 function Table([string]$Name) { if ((File-Now) -match ('(?ms)^\[' + [regex]::Escape($Name) + '\][ \t]*\r?$(.*?)(?=^\[|\z)')) { $Matches[1] } else { '' } }
@@ -629,7 +634,7 @@ if ($Part -contains 'programs') {
   Fresh "[layout]`nsolo = false"
   Go-Page 'Programs'
   foreach ($how in 'mouse', 'keys') {
-    foreach ($pick in @(@('Option\.Some \{ 0: 0\.3333 \}', 0.3333), @('Option\.Some \{ 0: 0\.5 \}', 0.5), @('Option\.Some \{ 0: 0\.6667 \}', 0.6667), @('Option\.Some \{ 0: 1(\.0)? \}', 1.0), @('Option\.None', 0.5))) {
+    foreach ($pick in @(@('Option\.Some \{ value: 0\.3333 \}', 0.3333), @('Option\.Some \{ value: 0\.5 \}', 0.5), @('Option\.Some \{ value: 0\.6667 \}', 0.6667), @('Option\.Some \{ value: 1(\.0)? \}', 1.0), @('Option\.None', 0.5))) {
       $did = Like $how "Tap\.Widen \{ app: powershell\.exe, share: $($pick[0])"
       Start-Sleep -Milliseconds 700
       $w = @(Seats | Where-Object Title -match '^C' | ForEach-Object { [Math]::Round($_.W / 1920.0, 2) })
@@ -693,7 +698,7 @@ if ($Part -contains 'mouse') {
   function Tracking { [uint32]$v = 0; [void][S.W]::Spi(0x1000, 0, [ref]$v, 0); $v }
   function Pointer { $p = [int[]]::new(2); [void][S.W]::GetCursorPos($p); $p }
   Fresh "[layout]`nsolo = false"
-  $answers = @(@('Option.None', '"none"', '^nothing'), @('Option.Some { 0: Command.Search }', '"search"', '^search'), @('Option.Some { 0: Command.Overview }', '"overview"', '^overview'), @('Option.Some { 0: Command.Settings }', '"settings"', '^settings'), @('Option.Some { 0: Command.SpaceBack }', '', ''))
+  $answers = @(@('Option.None', '"none"', '^nothing'), @('Option.Some { value: Command.Search }', '"search"', '^search'), @('Option.Some { value: Command.Overview }', '"overview"', '^overview'), @('Option.Some { value: Command.Settings }', '"settings"', '^settings'), @('Option.Some { value: Command.SpaceBack }', '', ''))
   foreach ($how in 'mouse', 'keys') {
     Fresh "[layout]`nsolo = false"
     foreach ($path in 'mouse.focus', 'mouse.follow', 'input.natural_scroll') {
