@@ -11,7 +11,12 @@ $ffmpeg = & $ff
 $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; New-Item -Force $k | Out-Null
 Set-ItemProperty $k AppsUseLightTheme 0 -Type DWord; Set-ItemProperty $k SystemUsesLightTheme 0 -Type DWord
 Add-Type -Namespace Lab -Name P -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool SystemParametersInfoW(uint a, uint b, string s, uint f); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr SendMessageTimeoutW(System.IntPtr h, uint m, System.IntPtr w, string l, uint f, uint t, out System.IntPtr r);'
-[void][Lab.P]::SystemParametersInfoW(20, 0, (Resolve-Path dusk.jpg).Path, 3)
+# The wallpaper at the size of the screen and as it is, so that a corner of it can be laid back exactly.
+$big = [System.Drawing.Image]::FromFile((Resolve-Path dusk.jpg).Path); $fit = New-Object System.Drawing.Bitmap $W, $H
+$g = [System.Drawing.Graphics]::FromImage($fit); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($big, 0, 0, $W, $H); $g.Dispose(); $big.Dispose()
+$fit.Save("$PWD\wall.png", [System.Drawing.Imaging.ImageFormat]::Png); $fit.Dispose()
+Set-ItemProperty 'HKCU:\Control Panel\Desktop' JPEGImportQuality 100 -Type DWord
+[void][Lab.P]::SystemParametersInfoW(20, 0, "$PWD\wall.png", 3)
 $r = [IntPtr]::Zero; [void][Lab.P]::SendMessageTimeoutW([IntPtr]0xffff, 0x1A, [IntPtr]::Zero, 'ImmersiveColorSet', 2, 2000, [ref]$r)
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideIcons 1 -Type DWord
 # Nor is the number of the build that Windows writes on the wallpaper of a bench.
@@ -36,8 +41,8 @@ Write-Host "`n$e[90m  PS ~\loomwm>$e[0m " -NoNewline; Start-Sleep 900
 $folder = 'C:\loom'; foreach ($d in 'app', 'assets', 'cli', 'core', 'glass', 'tools', 'win') { New-Item -ItemType Directory -Force "$folder\$d" | Out-Null }; Copy-Item strip.blood.txt "$folder\core\strip.blood"; foreach ($f in 'LICENSE-APACHE', 'LICENSE-MIT', 'README.md', 'workspace.blood') { Set-Content "$folder\$f" 'x' }
 function Settings($text) { Set-Content "$env:APPDATA\loomwm\settings.toml" $text }
 function Open-Desk {
-  # The bench as it is with nothing on it: unsign.py learns from it where the machine writes on the wallpaper.
-  Save-Shot empty.png
+  # Over what the machine writes on the wallpaper, before anything of the desk is there.
+  Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Resolve-Path patch.ps1).Path -WindowStyle Hidden; Start-Sleep -Seconds 5
   # One after another, so that the strip has them in this order.
   Start-Process $edge ($flags + '--new-window' + ('file:///' + (Resolve-Path notes.html).Path.Replace('\', '/'))); Start-Sleep -Seconds 8
   Start-Process C:\code\Code.exe -ArgumentList $folder, "$folder\core\strip.blood"; Start-Sleep -Seconds 13
