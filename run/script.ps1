@@ -1,2 +1,2 @@
-& ./islands.ps1 hand
+& ./islands.ps1 ring
 "script exit: $LASTEXITCODE"

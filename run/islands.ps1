@@ -122,6 +122,13 @@ Put "[island]`nsize = 1.6`n" 2500; "720p150 1.6: $(Work)"; Loom settings 1200; [
 }
 }
 
+if ($Part -eq 'ring') {
+  Start-Loom "[island]`nprocessor = true`nseconds = true"
+  Top r-idle
+  $busy = 1..2 | ForEach-Object { Start-Job { $e = (Get-Date).AddSeconds(20); while ((Get-Date) -lt $e) {} } }
+  Start-Sleep -Seconds 10; Top r-half; Start-Sleep -Seconds 3; Top r-half-later; $busy | Wait-Job | Remove-Job
+}
+
 if ($Part -eq 'screens') {
   . ./scale.ps1
   $n = 0; foreach ($m in [System.Windows.Forms.Screen]::AllScreens) { "$($m.DeviceName) $($m.Bounds)"; [Dpi]::Scale($m.DeviceName, @(100, 150, 125)[$n++]) }
