@@ -1,4 +1,6 @@
 # The screen off: loomwm draws nothing, asks for the keyboard for nobody, and is right when it comes back.
+# The small class below is of Windows PowerShell.
+if ($PSVersionTable.PSVersion.Major -gt 5) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath; return }
 . ./certify-lib.ps1
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
 using System; using System.Diagnostics; using System.Runtime.InteropServices; using System.Windows.Forms;
