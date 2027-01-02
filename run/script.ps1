@@ -1,2 +1,2 @@
-& ./controls.ps1 settings,about,looks
+& ./n23b.ps1 
 "script exit: $LASTEXITCODE"
