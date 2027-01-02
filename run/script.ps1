@@ -1,2 +1,2 @@
-& ./tabs.ps1 
+& ./together.ps1 
 "script exit: $LASTEXITCODE"
