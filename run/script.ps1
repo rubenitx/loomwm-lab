@@ -1,2 +1,2 @@
-& ./together.ps1 dark
+& ./updates.ps1 
 "script exit: $LASTEXITCODE"
