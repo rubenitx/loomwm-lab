@@ -1,2 +1,2 @@
-& ./throw.ps1 -Exes loomwm
+& ./review-pages.ps1 
 "script exit: $LASTEXITCODE"
