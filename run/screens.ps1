@@ -790,6 +790,35 @@ function Walk-Unaware {
   }
 }
 
+# A window floated and back on every monitor, alone and sharing its column, with every place it is seen in on the way.
+Add-Type -TypeDefinition @"
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Threading;
+public static class Path1 {
+  [StructLayout(LayoutKind.Sequential)] struct R { public int l, t, r, b; }
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out R r, int n);
+  static volatile bool on; static Thread th; static List<string> seen;
+  public static void Watch(IntPtr h) { on = true; seen = new List<string>(); th = new Thread(() => { while (on) { R r; if (DwmGetWindowAttribute(h, 9, out r, 16) == 0) { var s = String.Format("{0},{1} {2}x{3}", r.l, r.t, r.r - r.l, r.b - r.t); if (seen.Count == 0 || seen[seen.Count - 1] != s) seen.Add(s); } Thread.Sleep(1); } }); th.IsBackground = true; th.Start(); }
+  public static string Done() { on = false; th.Join(); return String.Join(" > ", seen.ToArray()); }
+}
+"@
+function Walk-Floats {
+  foreach ($m in @(Screens | Sort-Object { $_.Bounds.X })) {
+    foreach ($who in 'U1', 'M1a') {
+      if (-not (Handle $who)) { continue }
+      foreach ($i in 1..20) { if ((Focused).Title -eq $who) { break }; Loom $(if ($i -eq 1) { 'focus-first' } elseif ($i % 6) { 'focus-right' } else { 'monitor-next' }); Start-Sleep -Milliseconds 350 }
+      foreach ($i in 1..8) { if ((Own $who) -eq $m.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700 }
+      foreach ($shape in 'its column', 'stacked') {
+        if ($shape -eq 'stacked') { Loom stack; Start-Sleep -Milliseconds 700 }
+        $tiled = Show-Rect (Frame (Handle $who)); [Path1]::Watch((Handle $who)); Loom float; Start-Sleep -Milliseconds 900; $path = [Path1]::Done()
+        $want = (Row $who).Want; $f = Frame (Handle $who)
+        $ok = ([Math]::Abs($want.X - $f.X) + [Math]::Abs($want.Y - $f.Y) + [Math]::Abs($want.W - $f.W) + [Math]::Abs($want.H - $f.H)) -le 24 -and $f.W -le $m.Work.W -and (Screen-Of $f).Name -eq $m.Name
+        Check "$who ($shape) floats on $($m.Name) at $($m.Scale)" $ok "was $tiled, want $(Show-Rect $want), seen $path"
+        Loom float; Start-Sleep -Milliseconds 900; if ($shape -eq 'stacked') { Loom unstack; Start-Sleep -Milliseconds 700 }
+      }
+    }
+  }
+}
+
 # ---------------------------------------------------------------- one layout
 function Run-Layout([string]$name) {
   $script:layout = $name; $plan = $Plans[$name]
@@ -804,6 +833,7 @@ function Run-Layout([string]$name) {
   Desk-Ok 'start: every window where it should be' -Strips -Ms 6000
   Pictures 'start'
   if ($Only -match 'unaware') { Walk-Unaware }
+  if ($Only -match 'floats') { Walk-Floats; Calm }
   if (-not $Only -or $Only -match 'keys') { Walk-Keys; Calm }
   if (-not $Only -or $Only -match 'drags') { Reset-Desk; Walk-Drags; Calm }
   if (-not $Only -or $Only -match 'islands') { Reset-Desk; Walk-Islands }
