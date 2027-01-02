@@ -1,2 +1,2 @@
-& ./controls.ps1 yours
+& ./hand.ps1 
 "script exit: $LASTEXITCODE"
