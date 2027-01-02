@@ -46,6 +46,8 @@ function By-Keys([string]$Tap, [int]$Press = 0x0D) {
   $n = @($s.tab).Count
   $at = if ($s.hand -match '^hand Option\.Some \{ \w+: (\d+) \}') { [int]$Matches[1] } else { -1 }
   if ($at -lt 0) { Tap 0x09 12; $at = 0 }
+  # Past the end, as after what it was on went away, Tab counts from the last one.
+  $at = [Math]::Min($at, $n - 1)
   $ahead = ($t.I - $at + $n) % $n
   if ($ahead -le $n / 2) { foreach ($i in 1..$ahead) { if ($ahead) { Tap 0x09 12 } } } else { Down 0x10; foreach ($i in 1..($n - $ahead)) { Tap 0x09 12 }; Up 0x10 }
   Start-Sleep -Milliseconds 300
@@ -125,8 +127,20 @@ if ($Part -contains 'settings') {
     foreach ($page in 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About', 'Strip') {
       Check "tab $page by $how" ((Act $how "Tap.Show { 0: Page.$page }") -and (Open-Now) -eq "settings Page.$page") (Open-Now)
     }
+    # A list scrolled to its end has rows out of sight behind the tabs: a click on a tab is for the tab.
+    if ($how -eq 'mouse') {
+      foreach ($page in 'Keyboard', 'Shortcuts', 'Island', 'Spaces') {
+        foreach ($to in 'Strip', 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About') {
+          if ($to -eq $page) { continue }
+          Page-Now $page; Move-To 960 500; foreach ($i in 1..25) { Wheel -120 }; Start-Sleep -Milliseconds 600
+          $did = By-Mouse "Tap.Show { 0: Page.$to }"; $h = (State).hand
+          Check "from the end of $page the tab $to is the tab" ($did -and (Open-Now) -eq "settings Page.$to" -and $h -notmatch 'recording Option\.Some|picking [1-9]') "$(Open-Now) $h"
+        }
+      }
+    }
     foreach ($page in 'Strip', 'Island', 'Light', 'General', 'Keyboard', 'Shortcuts') {
       Page-Now $page
+      Check "on $page by $how before its options" ((Open-Now) -eq "settings Page.$page") (Open-Now)
       $puts = @((State).tab | Where-Object Tap -match '^Tap\.Put ')
       $paths = @($puts | ForEach-Object { if ($_.Tap -match 'path: ([\w.]+),') { $Matches[1] } } | Select-Object -Unique | Where-Object { $_ -ne 'layout.widths' })
       foreach ($path in $paths) {
@@ -708,7 +722,8 @@ if ($Part -contains 'mouse') {
       Ensure-Nothing; Start-Sleep 1
       if ($path -eq 'mouse.focus') {
         Loom focus-first 700; $t = Seats | Where-Object { $_.Shown -and -not $_.Focus } | Select-Object -First 1
-        Move-To ($t.RX + 100) ($t.RY + 200); Start-Sleep -Milliseconds 100; Move-To ($t.RX + 160) ($t.RY + 240); Start-Sleep -Milliseconds 900
+        # From the window that has it: Windows hands it over when the pointer comes onto another.
+        $f = Focus-Seat; Move-To ($f.RX + 100) ($f.RY + 200); Start-Sleep -Milliseconds 900; Move-To ($t.RX + 100) ($t.RY + 200); Start-Sleep -Milliseconds 100; Move-To ($t.RX + 160) ($t.RY + 240); Start-Sleep -Milliseconds 900
         Check "the keyboard follows the mouse ($how)" ((Front) -eq $t.Title -and (Tracking) -eq 1) "$(Front), pointer on $($t.Title), tracking $(Tracking)"
       }
       if ($path -eq 'mouse.follow') {
