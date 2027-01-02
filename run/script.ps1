@@ -1,2 +1,2 @@
-& ./media.ps1 
+& ./updates.ps1 
 "script exit: $LASTEXITCODE"
