@@ -17,7 +17,6 @@ foreach ($i in 1..2) { Loom focus-right; Start-Sleep -Milliseconds 900 }; Loom o
 Loom focus-last; Start-Sleep -Milliseconds 900; Loom move-to-workspace-3; Start-Sleep -Milliseconds 1200; Loom workspace-1; Start-Sleep -Milliseconds 1000; Loom focus-last; Start-Sleep -Milliseconds 900; Loom move-to-workspace-2; Start-Sleep -Milliseconds 1200; Loom workspace-1; Start-Sleep -Milliseconds 1000; Loom focus-first; Start-Sleep -Milliseconds 900; Loom focus-right; Start-Sleep -Milliseconds 900
 Loom overview; Start-Sleep -Milliseconds 1800; Save-Shot overview.png; Loom overview; Start-Sleep -Milliseconds 1200
 Loom search; Start-Sleep -Milliseconds 900; & $send 'wi' 1500; Save-Shot search.png; & $send '{ESC}' 900
-Loom clock; Start-Sleep -Milliseconds 1700; Save-Shot clock.png; & $send '{ESC}' 900
 Loom welcome; Start-Sleep -Milliseconds 2200; & $send '{ENTER}' 3600; & $send '{ENTER}' 3300; Save-Shot welcome.png; & $send '{ESC}' 1000
 Settings "[look]`nappearance = `"light`"$names"; Start-Sleep -Seconds 2; Loom settings; Start-Sleep -Milliseconds 1900; Save-Shot settings.png; Loom settings; Start-Sleep -Milliseconds 1200
 
@@ -46,6 +45,11 @@ Settings $full; Start-Sleep -Seconds 2
 # The rest in the dark: the code in hand, the pale page beside it goes out.
 Loom workspace-1; Start-Sleep -Milliseconds 900; Loom focus-first; Start-Sleep -Milliseconds 900; Loom focus-right; Start-Sleep -Milliseconds 900
 Settings $full.Replace("appearance = `"dark`"", "appearance = `"dark`"`ndim = 60"); Start-Sleep -Seconds 2; Save-Shot dim.png; Settings $full; Start-Sleep -Seconds 2
+# Tabs: the code and the page share one place, and the page, behind, is seen from its icon.
+Loom focus-first; Start-Sleep -Milliseconds 900; Loom focus-right; Start-Sleep -Milliseconds 900
+Settings $full.Replace("[taskbar]", "[island]`ntitle = false`n[taskbar]"); Loom tabs; Start-Sleep -Seconds 3
+# Where the icon of the page is, in the case (see tabs.png if it ever misses).
+Glide 1500 1078 890 32 20; Start-Sleep -Milliseconds 2000; Save-Shot tabs.png; Move-To 1500 1078; Start-Sleep -Milliseconds 900; Loom tabs; Start-Sleep -Seconds 1; Settings $full; Start-Sleep -Seconds 1
 # A window that goes with you: a note that stays while the workspace changes.
 Set-Content C:\loom\today.txt "Today`r`n`r`n- the bread`r`n- call the garage at five`r`n- water the plants`r`n- Marta's book"
 Start-Process notepad C:\loom\today.txt; Start-Sleep -Seconds 4; Loom follow; Start-Sleep -Seconds 2; Loom workspace-2; Start-Sleep -Seconds 2; Save-Shot follow.png
