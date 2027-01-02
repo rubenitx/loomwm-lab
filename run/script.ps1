@@ -1,2 +1,2 @@
-& ./drag.ps1 -Seed 6 -Times 400
+& ./screens.ps1 -Layouts home2right,work -Only drags
 "script exit: $LASTEXITCODE"
