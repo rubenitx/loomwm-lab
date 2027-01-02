@@ -1,2 +1,2 @@
-& ./fast-grow.ps1 -Part timers
+& ./fast-grow.ps1 -Part looks
 "script exit: $LASTEXITCODE"
