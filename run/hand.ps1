@@ -51,4 +51,18 @@ foreach ($who in 'Slider\.Gap', 'Slider\.Edge') {
     "   $ask"
   }
 }
+# With a slow hand, which stops now and then: your windows are arranged meanwhile.
+Start-Process notepad; Start-Process charmap; Start-Process msedge -ArgumentList '--no-first-run', 'about:blank'; Start-Sleep 5; Loom settings 1500
+foreach ($who in 'Slider\.Gap', 'Slider\.Dim', 'Slider\.Hue') {
+  if ($who -ne 'Slider\.Gap') { $g = (State).press | Where-Object Tap -match 'Show \{ 0: Page\.Light' | Select-Object -First 1; Click $g.X $g.Y; Start-Sleep 1 }
+  if ($who -match 'Hue' -and -not (P $who)) { $g = P 'Tap\.Hues'; Click $g.X $g.Y; Start-Sleep 1 }
+  $p = P $who; if (-not $p) { "there is no $who"; continue }
+  $left = $p.X - [int]($p.W / 2) + 13; Move-To $left $p.Y; Start-Sleep -Milliseconds 300; Button 2; Start-Sleep -Milliseconds 300
+  [Cert]::Forget(); [Cert]::Doing = "$who slowly"; [Cert]::Start()
+  foreach ($n in 1..12) { foreach ($m in 1..6) { Move-To ($left + ($n - 1) * 12 + $m * 2) $p.Y }; Start-Sleep -Milliseconds 260 }
+  [Cert]::Stop(); Button 4; Start-Sleep -Milliseconds 700; [Cert]::Report("$who, slowly, with stops"); [Cert]::Worst(3)
+  [Cert]::Forget(); [Cert]::Doing = "$who quickly"; [Cert]::Start(); Move-To ($left + 140) $p.Y; Button 2
+  foreach ($n in 1..160) { [void][Cert]::SetCursorPos($left + 140 - [Math]::Abs(70 - ($n * 3) % 140) * 2, $p.Y); [Cert]::mouse_event(1, 0, 0, 0, $Z); Start-Sleep -Milliseconds 4 }
+  [Cert]::Stop(); Button 4; Start-Sleep -Milliseconds 700; [Cert]::Report("$who, quickly"); [Cert]::Worst(2)
+}
 Shot 'hand'; Tap 0x1B; Loom quit 1500; Stop-Process $forms
