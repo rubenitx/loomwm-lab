@@ -1,14 +1,15 @@
 # Presses every control of every surface, with the mouse and with Tab and Enter, and opens every surface
 # from every other one, on a real desktop nobody is working on. Needs the probe build (build.sh) and lib.ps1
 # beside it as certify-lib.ps1. Runs the parts named: matrix settings shortcuts keyboard welcome clock search
-# islands spaces yours strip programs light mouse looks about timer media answers.
-param([string[]]$Part = @('matrix', 'settings', 'shortcuts', 'keyboard', 'welcome', 'clock', 'search', 'islands', 'spaces', 'yours', 'strip', 'programs', 'light', 'mouse', 'looks', 'about', 'timer', 'media', 'answers'), [int]$From = 0, [int]$To = 999)
+# islands spaces yours strip programs light mouse looks about timer media answers glimpse.
+param([string[]]$Part = @('matrix', 'settings', 'shortcuts', 'keyboard', 'welcome', 'clock', 'search', 'islands', 'spaces', 'yours', 'strip', 'programs', 'light', 'mouse', 'looks', 'about', 'timer', 'media', 'answers', 'glimpse'), [int]$From = 0, [int]$To = 999)
 . ./certify-lib.ps1
 $Part = @($Part | ForEach-Object { $_ -split ',' })
 $script:bad = 0; $script:good = 0
 function Check([string]$What, [bool]$Ok, $Seen = '') { [Cert]::Doing = "after $What"; if ($Ok) { $script:good++ } else {
-    $script:bad++; "FAIL  $What   [$Seen]"
+    $script:bad++; "FAIL  $What   [$("$Seen" -replace '(?s)^(.{400}).+', '$1...')]"
     # What was there when it failed, to tell a fault of ours from one of the script.
+    if ($script:note) { "      $($script:note)"; $script:note = '' }
     if ($script:bad -le 25) { Shot "fail-$($script:bad)"; "      open=$(Open-Now) $((State).hand) | file: $((File-Now) -replace "`r?`n", ' ')" }
   }
 }
@@ -46,11 +47,13 @@ function By-Keys([string]$Tap, [int]$Press = 0x0D) {
   $n = @($s.tab).Count
   $at = if ($s.hand -match '^hand Option\.Some \{ \w+: (\d+) \}') { [int]$Matches[1] } else { -1 }
   if ($at -lt 0) { Tap 0x09 12; $at = 0 }
+  # Past the end, as after what it was on went away, Tab starts again from the first.
+  if ($at -ge $n) { Tap 0x09 12; $at = 0; Start-Sleep -Milliseconds 100 }
   $ahead = ($t.I - $at + $n) % $n
   if ($ahead -le $n / 2) { foreach ($i in 1..$ahead) { if ($ahead) { Tap 0x09 12 } } } else { Down 0x10; foreach ($i in 1..($n - $ahead)) { Tap 0x09 12 }; Up 0x10 }
   Start-Sleep -Milliseconds 300
   $now = (State).hand
-  if ($now -notmatch "^hand Option\.Some \{ \w+: $($t.I) \}") { "  (Tab did not get to $($t.I): $now)" | Out-Host; return $false }
+  if ($now -notmatch "^hand Option\.Some \{ \w+: $($t.I) \}") { $script:note = "Tab did not get to $($t.I) from $at of $n`: $now"; return $false }
   Tap $Press; Start-Sleep -Milliseconds 700; $true
 }
 function Act([string]$How, [string]$Tap) { if ($How -eq 'mouse') { By-Mouse $Tap } else { By-Keys $Tap } }
@@ -125,8 +128,20 @@ if ($Part -contains 'settings') {
     foreach ($page in 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About', 'Strip') {
       Check "tab $page by $how" ((Act $how "Tap.Show { 0: Page.$page }") -and (Open-Now) -eq "settings Page.$page") (Open-Now)
     }
+    # A list scrolled to its end has rows out of sight behind the tabs: a click on a tab is for the tab.
+    if ($how -eq 'mouse') {
+      foreach ($page in 'Keyboard', 'Shortcuts', 'Island', 'Spaces') {
+        foreach ($tab in 'Strip', 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About') {
+          if ($tab -eq $page) { continue }
+          Page-Now $page; Move-To 960 500; foreach ($i in 1..25) { Wheel -120 }; Start-Sleep -Milliseconds 600
+          $did = By-Mouse "Tap.Show { 0: Page.$tab }"; $h = (State).hand
+          Check "from the end of $page the tab $tab is the tab" ($did -and (Open-Now) -eq "settings Page.$tab" -and $h -notmatch 'recording Option\.Some|picking [1-9]') "$(Open-Now) $h"
+        }
+      }
+    }
     foreach ($page in 'Strip', 'Island', 'Light', 'General', 'Keyboard', 'Shortcuts') {
       Page-Now $page
+      Check "on $page by $how before its options" ((Open-Now) -eq "settings Page.$page") (Open-Now)
       $puts = @((State).tab | Where-Object Tap -match '^Tap\.Put ')
       $paths = @($puts | ForEach-Object { if ($_.Tap -match 'path: ([\w.]+),') { $Matches[1] } } | Select-Object -Unique | Where-Object { $_ -ne 'layout.widths' })
       foreach ($path in $paths) {
@@ -197,7 +212,7 @@ if ($Part -contains 'shortcuts') {
   Ensure-Nothing; Set-Content $Toml '[look]'; Start-Sleep 1
   Loom settings 900; Page-Now 'Shortcuts'
   $records = @((State).tab | Where-Object Tap -match '^Tap\.Record' | ForEach-Object Tap)
-  Check 'all the commands are listed' ($records.Count -eq 62) $records.Count
+  Check 'all the commands are listed' ($records.Count -eq 63) $records.Count
   $some = @($records | Select-Object -Skip $From -First ($To - $From))
   foreach ($t in $some) {
     $null = $t -match '^Tap\.Record \{ 0: (.*) \}$'; $name = Command-Name $Matches[1]
@@ -409,6 +424,7 @@ if ($Part -contains 'search') {
     # What these leave behind would be in the way of the next.
     if ($name -eq 'follow') { Loom follow 500; Loom float 500 }
     if ($name -eq 'dim') { Loom dim 500 }
+    if ($name -eq 'tabs') { Loom tabs 500 }
     if ($name -eq 'close') { Stop-Process $extra -ErrorAction SilentlyContinue; Start-Sleep 1 }
     if ($open -notmatch '^nothing') { Ensure-Nothing }
   }
@@ -487,7 +503,7 @@ function Tap-Like([string]$re) {
 # Presses what fits `re`, by `How`: mouse or keys.
 function Like([string]$How, [string]$re) {
   $t = Tap-Like $re
-  if (-not $t) { "  (nothing like $re; open=$(Open-Now))" | Out-Host; return $false }
+  if (-not $t) { $script:note = "nothing like $re"; return $false }
   Act $How $t
 }
 function Type-In([string]$t) { [System.Windows.Forms.SendKeys]::SendWait(($t -replace '([+^%~(){}\[\]])', '{$1}')); Start-Sleep -Milliseconds 900 }
@@ -541,7 +557,8 @@ if ($Part -contains 'spaces') {
     if ($put) { $did = Act $how $put; Check "a program opens there by $how" ($did -and (Becomes { (File-Now) -match "space = $n" } 'rule')) ((File-Now) -replace "`r?`n", ' | ') }
     $did = Like $how 'Yours\.Take'
     Check "and no more by $how" ($did -and (Becomes { (File-Now) -notmatch "space = $n" } 'taken')) ((File-Now) -replace "`r?`n", ' | ')
-    [void](Like $how 'Yours\.Plus'); $did = Like $how 'Yours\.Plus'
+    $a = Like $how 'Yours\.Plus'; $h = (State).hand; $did = Like $how 'Yours\.Plus'
+    if (-not $a -or (Tap-Like 'Yours\.Put ')) { $script:note = "first=$a $h then=$did $($script:note)" }
     Check "plus again closes the choice by $how" ($did -and -not (Tap-Like 'Yours\.Put ')) ''
     Shot "spaces-$how"
     # Open them: a program that is not open, and wants this workspace.
@@ -555,6 +572,58 @@ if ($Part -contains 'spaces') {
     Ensure-Nothing; Loom workspace-1 700
   }
   Loom workspace-2 900; Shot 'spaces-island'; Loom workspace-1 700
+  # Opening them when the computer starts is only asked where something opens.
+  Fresh; Go-Page 'Spaces'; [void](By-Mouse (Tap-Like 'Yours\.Choose \{ 0: 6 \}'))
+  Check 'where nothing opens there is no switch for signing in' (-not (Tap-Like 'Yours\.AtLogin')) ''
+  Set-Content $Toml "[[rule]]`napp = `"notepad.exe`"`nspace = 6`nopen = `"notepad.exe`""; Start-Sleep 2
+  foreach ($how in 'mouse', 'keys') {
+    Go-Page 'Spaces'; [void](Like $how 'Yours\.Choose \{ 0: 6 \}')
+    $did = Like $how 'Yours\.AtLogin \{ 0: true'
+    Check "opened at signing in, on by $how" ($did -and (Becomes { (File-Now) -match '(?s)number = 6\b[^\[]*open_at_login = true' } 'login')) ((File-Now) -replace "`r?`n", ' | ')
+    Shot "spaces-login-$how"
+    $did = Like $how 'Yours\.AtLogin \{ 0: false'
+    Check "and off by $how" ($did -and (Becomes { (File-Now) -notmatch 'open_at_login' } 'no login')) ((File-Now) -replace "`r?`n", ' | ')
+  }
+  Fresh; Go-Page 'Spaces'
+  function Card([int]$n) { $p = Find-Press (Tap-Like "Yours\.Choose \{ 0: $n \}"); Print-Of ($p.X - [int]($p.W / 2) + 10) ($p.Y - 40) ($p.W - 20) 60 }
+  $empty = Card 7; $eight = Card 8
+  Ensure-Nothing; Loom focus-first 500; Loom move-to-workspace-7 900; Loom workspace-1 900; Go-Page 'Spaces'; Start-Sleep 1
+  Check 'the card of a workspace shows its desk' ((Card 7) -ne $empty -and (Card 8) -eq $eight) ''
+  Shot 'spaces-live'
+  Ensure-Nothing; Loom workspace-7 700; Loom move-to-workspace-1 900
+  # Which monitor a workspace is on is only asked when there is more than one.
+  Ensure-Nothing
+  function Add-Monitors([string[]]$Sizes, [int]$Count = 0) {
+    if (-not $Count) { $Count = $Sizes.Count }
+    $ProgressPreference = 'SilentlyContinue'
+    $t = Join-Path $env:TEMP 'vdd'; New-Item -ItemType Directory -Force $t, C:\VirtualDisplayDriver | Out-Null
+    Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip' -OutFile "$t\v.zip"
+    Invoke-WebRequest 'https://github.com/nefarius/nefcon/releases/download/v1.21.1/nefcon_v1.21.1.zip' -OutFile "$t\n.zip"
+    Expand-Archive "$t\v.zip" "$t\v" -Force; Expand-Archive "$t\n.zip" "$t\n" -Force
+    $res = ($Sizes | ForEach-Object { $w, $h = $_ -split 'x'; "<resolution><width>$w</width><height>$h</height><refresh_rate>60</refresh_rate></resolution>" }) -join ''
+    $xml = "<?xml version='1.0' encoding='utf-8'?><vdd_settings><monitors><count>$Count</count></monitors><gpu><friendlyname>default</friendlyname></gpu><global><g_refresh_rate>60</g_refresh_rate></global><resolutions>$res</resolutions></vdd_settings>"
+    Set-Content C:\VirtualDisplayDriver\vdd_settings.xml $xml
+    $inf = Get-ChildItem "$t\v" -Recurse -Filter *.inf | Select-Object -First 1
+    $cat = Get-ChildItem "$t\v" -Recurse -Filter *.cat | Select-Object -First 1
+    $sig = Get-AuthenticodeSignature $cat.FullName
+    if ($sig.SignerCertificate) { $c = "$t\v.cer"; [IO.File]::WriteAllBytes($c, $sig.SignerCertificate.RawData); certutil -addstore -f TrustedPublisher $c | Out-Null; certutil -addstore -f Root $c | Out-Null }
+    $nef = Get-ChildItem "$t\n" -Recurse -Filter nefconw.exe | Where-Object FullName -match 'x64' | Select-Object -First 1
+    if (-not $nef) { $nef = Get-ChildItem "$t\n" -Recurse -Filter nefconc.exe | Where-Object FullName -match 'x64' | Select-Object -First 1 }
+    & $nef.FullName --create-device-node --class-name Display --class-guid '4D36E968-E325-11CE-BFC1-08002BE10318' --hardware-id 'Root\MttVDD' 2>&1 | Out-Host
+    & $nef.FullName --install-driver --inf-path $inf.FullName 2>&1 | Out-Host
+    Start-Sleep -Seconds 4
+    DisplaySwitch.exe /extend; Start-Sleep -Seconds 3
+  }
+  Add-Monitors '1920x1080','1920x1080'; Start-Sleep -Seconds 5
+  Fresh
+  foreach ($how in 'mouse', 'keys') {
+    Go-Page 'Spaces'; [void](Like $how 'Yours\.Choose \{ 0: 4 \}')
+    $did = Like $how 'Yours\.Here \{ 0: true'
+    Check "always on this monitor by $how" ($did -and (Becomes { (File-Now) -match '(?s)number = 4.{0,80}monitor = .+\S' } 'monitor')) ((File-Now) -replace "`r?`n", ' | ')
+    $did = Like $how 'Yours\.Here \{ 0: false'
+    Check "on any again by $how" ($did -and (Becomes { (File-Now) -notmatch 'monitor = .\\' } 'any')) ((File-Now) -replace "`r?`n", ' | ')
+    Shot "spaces-monitor-$how"; Ensure-Nothing
+  }
   "spaces: $($script:good) ok, $($script:bad) failed so far"
 }
 
@@ -662,7 +731,7 @@ if ($Part -contains 'light') {
   $dark = Bright $px $py; Shot 'dim-70'
   Check 'and the rest is dark' ($dark -lt $lit * 0.55) "$lit -> $dark"
   Go-Page 'Light'; [void](By-Keys $dim); Tap 0x25; Tap 0x25; Start-Sleep -Milliseconds 700
-  Check 'focus by arrows' (Has 'look.dim' '68') (Table 'look')
+  Check 'focus by arrows, five at a time' (Has 'look.dim' '60') (Table 'look')
   $p = Find-Press $dim; Click ($p.X - [int]($p.W / 2) + 2) $p.Y; Start-Sleep -Milliseconds 900
   Ensure-Nothing; Loom focus-first 900
   Check 'focus clicked back to nothing, and all is lit' ((Has 'look.dim' '0') -and [Math]::Abs((Bright $px $py) - $lit) -le 4) "$(Table 'look') $(Bright $px $py) of $lit"
@@ -688,6 +757,28 @@ if ($Part -contains 'light') {
     $did = Like $how 'Tap\.Hues'
     Check "the wheel closes it by $how" ($did -and -not (Tap-Like 'Slider\.Hue')) ''
   }
+  # A picture of one strong colour: what is drawn in the light turns to it.
+  Add-Type -Namespace L -Name W -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SystemParametersInfoW")] public static extern bool Spi(uint what, uint a, string v, uint f);'
+  $old = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper
+  $pic = "$env:TEMP\green.bmp"; $i = New-Object System.Drawing.Bitmap 64, 64; $g = [System.Drawing.Graphics]::FromImage($i); $g.Clear([System.Drawing.Color]::FromArgb(0, 200, 60)); $i.Save($pic, [System.Drawing.Imaging.ImageFormat]::Bmp); $g.Dispose(); $i.Dispose()
+  [void][L.W]::Spi(20, 0, $pic, 3)
+  function Greens {
+    $i = New-Object System.Drawing.Bitmap 1920, 1080; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size)
+    $n = 0; foreach ($y in 0..1079) { if ($y -gt 70 -and $y % 2) { continue }; for ($x = 0; $x -lt 1920; $x += 2) { $c = $i.GetPixel($x, $y); if ($c.G -gt 110 -and $c.G - $c.R -gt 50 -and $c.G - $c.B -gt 20) { $n++ } } }
+    $g.Dispose(); $i.Dispose(); $n
+  }
+  foreach ($how in 'mouse', 'keys') {
+    Restart-Loom "[look]`nappearance = `"dark`""; Loom focus-first 900; Start-Sleep 2; $plain = Greens; Shot "wall-before-$how"
+    Go-Page 'Light'
+    $did = Like $how 'Put \{ path: look\.light, raw: "wallpaper"'
+    Check "the colour of the desktop picture chosen by $how" ($did -and (Becomes { Has 'look.light' '"wallpaper"' } 'wallpaper')) (Table 'look')
+    Shot "wall-page-$how"; Ensure-Nothing; Loom focus-first 900; Start-Sleep 2; $green = Greens; Shot "wall-after-$how"
+    Check "and the light takes it ($how)" ($green -gt $plain + 40) "$plain -> $green"
+    Go-Page 'Light'; [void](Like $how 'Put \{ path: look\.light, raw: "app"')
+    Ensure-Nothing; Loom focus-first 900; Start-Sleep 2
+    Check "automatic gives each program its own again ($how)" ((Greens) -lt $plain + 40) "$plain -> $(Greens)"
+  }
+  [void][L.W]::Spi(20, 0, "$old", 3)
   Fresh
   "light: $($script:good) ok, $($script:bad) failed so far"
 }
@@ -708,7 +799,8 @@ if ($Part -contains 'mouse') {
       Ensure-Nothing; Start-Sleep 1
       if ($path -eq 'mouse.focus') {
         Loom focus-first 700; $t = Seats | Where-Object { $_.Shown -and -not $_.Focus } | Select-Object -First 1
-        Move-To ($t.RX + 100) ($t.RY + 200); Start-Sleep -Milliseconds 100; Move-To ($t.RX + 160) ($t.RY + 240); Start-Sleep -Milliseconds 900
+        # From the window that has it: Windows hands it over when the pointer comes onto another.
+        $f = Focus-Seat; Move-To ($f.RX + 100) ($f.RY + 200); Start-Sleep -Milliseconds 900; Move-To ($t.RX + 100) ($t.RY + 200); Start-Sleep -Milliseconds 100; Move-To ($t.RX + 160) ($t.RY + 240); Start-Sleep -Milliseconds 900
         Check "the keyboard follows the mouse ($how)" ((Front) -eq $t.Title -and (Tracking) -eq 1) "$(Front), pointer on $($t.Title), tracking $(Tracking)"
       }
       if ($path -eq 'mouse.follow') {
@@ -792,7 +884,8 @@ if ($Part -contains 'looks') {
   Loom follow 900; Loom workspace-3 900; Shot 'follow'
   $s = @(Seats | Where-Object Title -eq $who)[0]
   Check 'the window that follows is on the next workspace' ($s.Shown -and $s.Space -eq 3) (Places)
-  $p = @((State).press | Where-Object Tap -match '^Tap\.Window')[0]
+  $id = [long][Cert]::FindWindowW([NullString]::Value, $who)
+  $p = @((State).press | Where-Object Tap -eq "Tap.Window { 0: $id }")[0]
   if ($p) { Click $p.X $p.Y; Start-Sleep -Milliseconds 900 }
   Check 'its icon gives it the keyboard' ((Front) -eq $who) "$(Front), wanted $who"
   Loom follow 700; Loom float 700; Loom move-to-workspace-1 900
@@ -956,6 +1049,55 @@ if ($Part -contains 'answers') {
     Ensure-Nothing
   }
   "answers: $($script:good) ok, $($script:bad) failed so far"
+}
+
+
+if ($Part -contains 'glimpse') {
+  '=== the glimpse from the island and beside the search'
+  Ensure-Nothing; Set-Content $Toml '[look]'; Start-Sleep 1
+  $more = Forms 'G4,G5,G6'; Start-Sleep 1
+  foreach ($w in 'G5', 'G6') { [void][Cert]::SetForegroundWindow([Cert]::FindWindowW([NullString]::Value, $w)); Start-Sleep -Milliseconds 500; Loom "move-to-workspace-$(if ($w -eq 'G5') { 2 } else { 3 })" 900 }
+  function Under { Print-Of 200 70 1500 260 }
+  function Away { Move-To 960 980; Start-Sleep -Milliseconds 900 }
+  function Number([int]$n) { @((State).press | Where-Object Tap -match "Space \{ 0: $n \}")[0] }
+  function Icon-Of([long]$id) { @((State).press | Where-Object Tap -eq "Tap.Window { 0: $id }")[0] }
+  function Id-Of([string]$t) { [long][Cert]::FindWindowW([NullString]::Value, $t) }
+  # Seen or not: the pointer on it, long enough; what is under the islands changes.
+  function Looks([object]$p) { Away; $a = Under; Move-To $p.X $p.Y; Start-Sleep -Milliseconds 900; $b = Under; Away; $a -ne $b }
+  foreach ($how in 'mouse', 'keys') {
+    Set-Content $Toml '[look]'; Start-Sleep 1; Loom workspace-1 700; Loom focus-first 900
+    Check "the number of another workspace shows it ($how)" (Looks (Number 2)) ''
+    Check "the number of the one on screen shows nothing ($how)" (-not (Looks (Number 1))) ''
+    $far = Seats | Where-Object { $_.Space -eq 1 -and -not $_.Shown } | Select-Object -Last 1
+    if (-not $far) { $far = Seats | Where-Object { $_.Space -eq 1 -and $_.X -ge 1920 } | Select-Object -Last 1 }
+    Check "the icon of a window out of sight shows it ($how)" ($far -and (Looks (Icon-Of (Id-Of $far.Title)))) "$(Places)"
+    $near = Focus-Seat
+    Check "the icon of a window in sight shows nothing ($how)" (-not (Looks (Icon-Of (Id-Of $near.Title)))) $near.Title
+    Loom focus-first 500; Loom focus-right 700; Loom tabs 900; $front = (Focus-Seat).Title
+    $behind = Seats | Where-Object { $_.Space -eq 1 -and $_.Title -ne $front -and $_.X -eq (Focus-Seat).X -and $_.W -eq (Focus-Seat).W } | Select-Object -First 1
+    Check "the icon of a window behind a tab shows it ($how)" ($behind -and (Looks (Icon-Of (Id-Of $behind.Title)))) "$front / $(Places)"
+    Loom tabs 900
+    foreach ($v in 'false', 'true') {
+      Go-Page 'Island'
+      $did = Like $how "Put \{ path: island\.peek, raw: $v"
+      Check "the switch of the glimpse = $v by $how" ($did -and (Becomes { Has 'island.peek' $v } 'peek')) ((File-Now) -replace "`r?`n", ' | ')
+      Ensure-Nothing; Loom workspace-1 700; Loom focus-first 900
+      Check "and the number shows $(if ($v -eq 'true') { 'it' } else { 'nothing' }) ($how)" ((Looks (Number 2)) -eq ($v -eq 'true')) ''
+      Loom search 900
+      $beside = @((State).press | Where-Object { $_.Tap -match '^Tap\.Found' -and $_.X -gt 1290 })
+      Check "beside the search $(if ($v -eq 'true') { 'the window chosen' } else { 'nothing' }) ($how)" ($beside.Count -eq $(if ($v -eq 'true') { 1 } else { 0 })) $beside.Count
+      Ensure-Nothing
+    }
+    Loom search 900; Tap 0x28; Start-Sleep -Milliseconds 700
+    $found = (State).found; $pick = [int][regex]::Match("$(@((State).lines) -match '^typed ')", 'pick (\d+)').Groups[1].Value
+    $title = $found[$pick].Detail; Shot "glimpse-search-$how"
+    if ($how -eq 'mouse') { $p = @((State).press | Where-Object { $_.Tap -match '^Tap\.Found' -and $_.X -gt 1290 })[0]; if ($p) { Click $p.X $p.Y } } else { Tap 0x0D }
+    Start-Sleep -Milliseconds 1200
+    Check "the window seen beside the search is gone to by $how" ((Open-Now) -eq 'nothing' -and $title -and ((Front) -eq $title -or "$((Focus-Seat).Title)" -like "*$title*")) "$(Front), wanted $title"
+  }
+  Stop-Process $more -ErrorAction SilentlyContinue; Start-Sleep 1
+  Fresh; Loom workspace-1 700
+  "glimpse: $($script:good) ok, $($script:bad) failed so far"
 }
 
 "TOTAL: $($script:good) ok, $($script:bad) failed"

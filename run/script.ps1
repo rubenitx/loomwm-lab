@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 2
+& ./controls.ps1 -Part glimpse,spaces,light
 "script exit: $LASTEXITCODE"
