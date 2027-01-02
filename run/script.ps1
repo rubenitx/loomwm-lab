@@ -1,2 +1,2 @@
-& ./fast-start.ps1 -PagesOnly
+& ./yours.ps1 
 "script exit: $LASTEXITCODE"
