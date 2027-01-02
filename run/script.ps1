@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part matrix,settings
+& ./dim.ps1 
 "script exit: $LASTEXITCODE"
