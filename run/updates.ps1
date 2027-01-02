@@ -61,6 +61,10 @@ New-Item -ItemType Directory -Force $dir | Out-Null; Copy-Item "$source\loomwm.e
 $first = (Get-FileHash "$dir\loomwm.exe").Hash
 $Bin = $dir
 $env:LOOMWM_RELEASES = 'http://localhost:8765/latest'
+# A timer left running, which has to outlive the update.
+New-Item -ItemType Directory -Force $data | Out-Null
+Set-Content "$data\timer.txt" "$([long]([DateTime]::UtcNow.ToFileTimeUtc() / 10000) + 3000000) 3600000 0 update" -Encoding ASCII
+$timer = "$(Get-Content "$data\timer.txt" -Raw)".Trim()
 $forms = Forms 'W1,W2,W3'
 Start-Loom '[look]'
 Loom focus-first; Loom move-right; Loom width-next 1500
@@ -112,6 +116,7 @@ foreach ($i in 1..12) { Start-Sleep -Milliseconds 500; Shot "updating-$i" }
 $now = @(Running)
 Check 'updated: 0.4.1 runs from its place' ($now.Count -eq 1 -and (Loomc --version) -match '0\.4\.1' -and $now[0].CommandLine -match '--updated') "$($now.CommandLine) $(Loomc --version)"
 Check 'updated: windows where they were' ((Places) -eq $places) (Places)
+Check 'updated: the timer goes on' ("$(Get-Content "$data\timer.txt" -Raw)".Trim() -eq $timer) "$(Get-Content "$data\timer.txt" -Raw)"
 Check 'updated: the old ones are kept until the next start' ((Test-Path "$dir\loomwm.exe.old") -and (Test-Path "$dir\loomc.exe.old")) "$(Get-ChildItem $dir)"
 Start-Sleep 9
 Check 'still there after ten seconds, and said once' (@(Running).Count -eq 1 -and (Kept) -notmatch 'installed') (Kept)

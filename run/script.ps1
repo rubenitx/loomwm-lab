@@ -1,2 +1,2 @@
-& ./together.ps1 -Part hide
+& ./updates.ps1 
 "script exit: $LASTEXITCODE"
