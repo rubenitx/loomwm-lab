@@ -1,2 +1,2 @@
-& ./tip.ps1 
+& ./probe.ps1 
 "script exit: $LASTEXITCODE"
