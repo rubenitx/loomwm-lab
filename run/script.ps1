@@ -6,7 +6,7 @@
 Add-Type -Namespace K -Name B -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.IntPtr extra);'
 function Send($k, $ms) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds $ms }
 function Type-Slowly([string[]]$keys, $ms) { foreach ($k in $keys) { Send $k $ms } }
-Settings "[look]`nappearance = `"dark`"`nmotion = 1.2`n[updates]`ncheck = false`n[taskbar]`nstyle = `"hidden`"`n[[workspace]]`nnumber = 1`nname = `"Web`"`n[[workspace]]`nnumber = 2`nname = `"Files`"`n[[workspace]]`nnumber = 3`nname = `"Code`""
+Settings "[look]`nappearance = `"dark`"`nmotion = 1.2`n[updates]`ncheck = false`n[taskbar]`nstyle = `"hidden`"`n[[workspace]]`nnumber = 1`nname = `"Web`"`n[[workspace]]`nnumber = 2`nname = `"Files`""
 # Pages that move by themselves would make every picture of the film a new one.
 $flags += '--force-prefers-reduced-motion'
 $p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandardError ../out/err.txt; Start-Sleep -Seconds 4
@@ -23,7 +23,7 @@ $stopX = 1815; $stopY = 213
 # Where the numbers of the island are when the third workspace is the one in view, the icon of the terminal
 # there and the place it is carried to, and New workspace and the terminal in the overview (see pre.png and
 # island.png if they ever miss).
-$one = 850; $two = 965; $term = 1083; $back = 893
+$one = 878; $two = 993; $term = 1056; $back = 938
 $from = 1110, 365; $to = 960, 1010
 Mark 'walk'; foreach ($i in 1..2) { Loom focus-right; Start-Sleep -Milliseconds 1000 }
 Mark 'hold'; [K.B]::keybd_event(0x12, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1600; [K.B]::keybd_event(0x12, 0, 2, [IntPtr]::Zero); Start-Sleep -Milliseconds 600
