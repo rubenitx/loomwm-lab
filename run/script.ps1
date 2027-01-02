@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part mouse
+& ./monkey.ps1 -Seed 3
 "script exit: $LASTEXITCODE"
