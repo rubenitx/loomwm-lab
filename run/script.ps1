@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part yours,strip,programs,looks,about,timer,media,answers
+& ./login.ps1 
 "script exit: $LASTEXITCODE"
