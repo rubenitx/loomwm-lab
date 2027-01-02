@@ -34,7 +34,7 @@ Settings $bare.Replace("name = `"Web`"", "name = `"Web`"`nicon = `"globe`"").Rep
 Glide 1500 1078 958 32 20; Start-Sleep -Milliseconds 2000; Save-Shot glimpse.png; Move-To 1500 1078; Start-Sleep -Milliseconds 900
 Loom workspace-1; Start-Sleep -Milliseconds 1200
 # Workspaces with a picture and the programs that open in them.
-$full = $dark.Replace("name = `"Web`"", "name = `"Web`"`nicon = `"globe`"").Replace("name = `"Docs`"", "name = `"Docs`"`nicon = `"mail`"").Replace("name = `"Files`"", "name = `"Files`"`nicon = `"briefcase`"")
+$full = $dark.Replace("name = `"Web`"", "name = `"Web`"`nicon = `"globe`"").Replace("name = `"Docs`"", "name = `"Docs`"`nicon = `"book`"").Replace("name = `"Files`"", "name = `"Files`"`nicon = `"briefcase`"")
 $rules = "`n[[rule]]`napp = `"msedge.exe`"`nspace = 1`n[[rule]]`napp = `"code.exe`"`nspace = 1`n[[rule]]`napp = `"windowsterminal.exe`"`nspace = 1"
 Settings "$full$rules"; Start-Sleep -Seconds 2; Loom settings; Start-Sleep -Milliseconds 1900; & $send '{RIGHT}' 1500; Save-Shot spaces.png; Loom settings; Start-Sleep -Milliseconds 1200
 # Yours with a shortcut.
