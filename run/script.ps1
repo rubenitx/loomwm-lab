@@ -1,2 +1,2 @@
-& ./reminder.ps1 
+& ./slider.ps1 
 "script exit: $LASTEXITCODE"
