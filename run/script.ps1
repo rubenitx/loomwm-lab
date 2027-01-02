@@ -1,2 +1,2 @@
-& ./fast-grow.ps1 -Part songs
+& ./fast-grow.ps1 -Part timers
 "script exit: $LASTEXITCODE"
