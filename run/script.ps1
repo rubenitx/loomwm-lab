@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts mixed,home2right -Only drags
+& ./screens.ps1 -Layouts mixed,home2right -Only edges
 "script exit: $LASTEXITCODE"
