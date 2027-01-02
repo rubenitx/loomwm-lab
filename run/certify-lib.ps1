@@ -46,10 +46,28 @@ public static class Cert {
   public static readonly List<double> Took = new List<double>();
   public static readonly List<string> Slow = new List<string>();
   public static int Lost;
+  static readonly Stopwatch clock = new Stopwatch();
+  // Witnesses: whether the machine itself, Explorer or the compositor stood still at the same time.
+  class Witness { public string Name; public readonly List<double[]> Held = new List<double[]>(); }
+  static readonly List<Witness> witnesses = new List<Witness>();
+  [DllImport("dwmapi.dll")] static extern int DwmFlush();
+  static void Watch(string name, double usual, Action act) {
+    var w = new Witness { Name = name }; witnesses.Add(w);
+    var t = new Thread(() => { while (on) { var from = clock.Elapsed.TotalMilliseconds; act(); var to = clock.Elapsed.TotalMilliseconds; if (to - from > usual) lock (w.Held) w.Held.Add(new double[] { from, to }); } });
+    t.IsBackground = true; t.Priority = ThreadPriority.AboveNormal; t.Start();
+  }
+  static string Meanwhile(double from, double to) {
+    var s = "";
+    foreach (var w in witnesses) { double most = 0; lock (w.Held) foreach (var x in w.Held) if (x[1] > from && x[0] < to) most = Math.Max(most, x[1] - x[0]); if (most > 0) s += string.Format("  {0} {1:0}", w.Name, most); }
+    return s == "" ? "  [only us]" : "  [" + s.Trim() + "]";
+  }
   public static void Start() {
-    on = true;
+    on = true; clock.Start(); witnesses.Clear();
+    Watch("machine", 50, () => Thread.Sleep(10));
+    Watch("explorer", 50, () => { IntPtr q; SendMessageTimeoutW(FindWindowW("Progman", null), 0, IntPtr.Zero, IntPtr.Zero, 0, 3000, out q); Thread.Sleep(10); });
+    Watch("compositor", 90, () => { if (DwmFlush() != 0) Thread.Sleep(15); });
     thread = new Thread(() => {
-      var clock = Stopwatch.StartNew(); IntPtr h = IntPtr.Zero; IntPtr r;
+      IntPtr h = IntPtr.Zero; IntPtr r;
       while (on) {
         if (h == IntPtr.Zero || !IsWindow(h)) { h = FindWindowW("loomwm", "loomwm control"); if (h == IntPtr.Zero) { Thread.Sleep(15); continue; } }
         var before = Doing;
@@ -82,7 +100,9 @@ public static class Cert {
     lock (Took) {
       var l = new List<string>(Slow);
       l.Sort((a, b) => double.Parse(b.Substring(0, 8)).CompareTo(double.Parse(a.Substring(0, 8))));
-      return l.GetRange(0, Math.Min(n, l.Count)).ToArray();
+      l = l.GetRange(0, Math.Min(n, l.Count));
+      for (int i = 0; i < l.Count; i++) { double ms = double.Parse(l[i].Substring(0, 8)), at = double.Parse(l[i].Substring(15, 7)) * 1000; if (ms > 90) l[i] = l[i].Insert(24, Meanwhile(at - ms, at)); }
+      return l.ToArray();
     }
   }
 }
@@ -133,7 +153,9 @@ function Running { @(Get-CimInstance Win32_Process -Filter "Name='loomwm.exe'" |
 function Start-Loom($settings = '[look]') {
   New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
   if ($null -ne $settings) { Set-Content $Toml $settings }
-  Start-Process "$Bin\loomwm.exe" -ArgumentList '--log' -RedirectStandardError "$Out\err-$([DateTime]::Now.Ticks).txt" -WorkingDirectory $Bin
+  # As people run it, $NoLog: writing its log down may keep the main loop waiting for the disk of the bench.
+  $with = if ($NoLog) { @{} } else { @{ ArgumentList = '--log' } }
+  Start-Process "$Bin\loomwm.exe" @with -RedirectStandardError "$Out\err-$([DateTime]::Now.Ticks).txt" -WorkingDirectory $Bin
   Start-Sleep -Seconds 4
 }
 
