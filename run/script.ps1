@@ -1,2 +1,2 @@
-& ./pb-script.ps1 
+& ./controls.ps1 settings
 "script exit: $LASTEXITCODE"
