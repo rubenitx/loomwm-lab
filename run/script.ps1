@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 51 -Minutes 6
+& ./controls.ps1 keyboard,welcome
 "script exit: $LASTEXITCODE"
