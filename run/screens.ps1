@@ -3,6 +3,8 @@
 # Takes mouse.ps1, scale.ps1 and lib.ps1 (Add-Monitors) from beside it, as on the bench, or from ../habits.
 #   ./screens.ps1 -Layouts home1,home2left -Bin . -Out ../out
 param([string[]]$Layouts = @('home1','home2left','home2right','home3','work','workmiddle','mixed'), [string]$Bin = '.', [string]$Out = '../out', [string]$Only = '')
+# The machines of GitHub may come with this dialog open.
+Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | Stop-Process -Force
 $ErrorActionPreference = 'Continue'
 $Bin = (Resolve-Path $Bin).Path; New-Item -ItemType Directory -Force $Out | Out-Null; $Out = (Resolve-Path $Out).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -564,6 +566,8 @@ function Walk-Programs {
   }
 }
 
+Add-Type -Namespace S -Name Proc -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr h); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(System.IntPtr h);'
+function Freeze([bool]$on) { foreach ($p in @(Get-Process loomwm -ErrorAction SilentlyContinue)) { if ($on) { [void][S.Proc]::NtSuspendProcess($p.Handle) } else { [void][S.Proc]::NtResumeProcess($p.Handle) } } }
 function Calm { Loom workspace-1; Start-Sleep -Milliseconds 600; Loom even-out; Start-Sleep -Milliseconds 800 }
 # After a change: the desk is right, then the arrangement returns and everything is where it was.
 function Come-And-Go([string]$What, $plan, $other, [scriptblock]$Before = {}, [scriptblock]$After = {}, [switch]$Loose, [switch]$Moved) {
@@ -636,11 +640,17 @@ function Walk-Changes($plan, [switch]$All) {
   $s = State; $stay = @($s.Windows | Where-Object { $_.Shown -and (Own-Of $s $_).Name -ne $script:dev[$gone] -and $script:titles -contains $_.Title -and (Inside $_.Real (Own-Of $s $_).Bounds 1) } | ForEach-Object Title)
   # Counted from its monitor: Windows moves a whole monitor to close the gap one leaves.
   function On-Its-Screen($t) { $r = Frame (Handle $t); $m = Screen-Of $r; Rc ($r.X - $m.Bounds.X) ($r.Y - $m.Bounds.Y) $r.W $r.H }
+  # What Windows does on its own (it remembers where windows were with each set of monitors): with loomwm frozen.
+  $frames = @{}; foreach ($t in $stay) { $frames[$t] = On-Its-Screen $t }
+  Loom pause; Start-Sleep -Milliseconds 800
+  Freeze $true; Arrange $rest; $alone = @{}; foreach ($t in $stay) { $alone[$t] = On-Its-Screen $t }; Arrange $plan; Freeze $false; Start-Sleep -Seconds 1
+  "  note  moved by Windows with loomwm frozen: $((@($stay | Where-Object { -not (Near $alone[$_] $frames[$_] 2) }) | ForEach-Object { "$_ $(Show-Rect $frames[$_]) -> $(Show-Rect $alone[$_])" }) -join '; ')"
+  Loom pause; Start-Sleep -Seconds 2; Calm
   $frames = @{}; foreach ($t in $stay) { $frames[$t] = On-Its-Screen $t }
   Loom pause; Start-Sleep -Milliseconds 800
   Arrange $rest
-  $moved = @($stay | Where-Object { -not (Near (On-Its-Screen $_) $frames[$_] 2) })
-  Check 'paused: the windows of the monitors that stay are not touched by an unplug' ($moved.Count -eq 0) (($moved | ForEach-Object { "$_ $(Show-Rect $frames[$_]) -> $(Show-Rect (On-Its-Screen $_))" }) -join '; ')
+  $moved = @($stay | Where-Object { $r = On-Its-Screen $_; -not (Near $r $frames[$_] 2) -and -not (Near $r $alone[$_] 2) })
+  Check 'paused: after an unplug the windows of the monitors that stay are where Windows alone would leave them' ($moved.Count -eq 0) (($moved | ForEach-Object { "$_ $(Show-Rect $frames[$_]) -> $(Show-Rect (On-Its-Screen $_)), alone $(Show-Rect $alone[$_])" }) -join '; ')
   $frames = @{}; foreach ($t in $script:titles) { $frames[$t] = Frame (Handle $t) }
   Start-Sleep -Seconds 2
   $moved = @($script:titles | Where-Object { -not (Near (Frame (Handle $_)) $frames[$_] 2) })
