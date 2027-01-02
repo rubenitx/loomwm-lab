@@ -1,2 +1,2 @@
-& ./frozen.ps1 -Times 2
+& ./controls.ps1 keyboard,welcome
 "script exit: $LASTEXITCODE"
