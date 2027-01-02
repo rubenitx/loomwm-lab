@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts twice,quarter -Only unaware
+& ./together.ps1 screens
 "script exit: $LASTEXITCODE"
