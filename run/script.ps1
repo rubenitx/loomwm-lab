@@ -1,2 +1,2 @@
-& ./frames.ps1 
+& ./dark.ps1 
 "script exit: $LASTEXITCODE"
