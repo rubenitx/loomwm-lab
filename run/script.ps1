@@ -1,2 +1,2 @@
-& ./together.ps1 desk
+& ./together.ps1 sizes
 "script exit: $LASTEXITCODE"
