@@ -47,8 +47,8 @@ function By-Keys([string]$Tap, [int]$Press = 0x0D) {
   $n = @($s.tab).Count
   $at = if ($s.hand -match '^hand Option\.Some \{ \w+: (\d+) \}') { [int]$Matches[1] } else { -1 }
   if ($at -lt 0) { Tap 0x09 12; $at = 0 }
-  # Past the end, as after what it was on went away, Tab counts from the last one.
-  $at = [Math]::Min($at, $n - 1)
+  # Past the end, as after what it was on went away, Tab starts again from the first.
+  if ($at -ge $n) { Tap 0x09 12; $at = 0; Start-Sleep -Milliseconds 100 }
   $ahead = ($t.I - $at + $n) % $n
   if ($ahead -le $n / 2) { foreach ($i in 1..$ahead) { if ($ahead) { Tap 0x09 12 } } } else { Down 0x10; foreach ($i in 1..($n - $ahead)) { Tap 0x09 12 }; Up 0x10 }
   Start-Sleep -Milliseconds 300
@@ -571,6 +571,39 @@ if ($Part -contains 'spaces') {
     Ensure-Nothing; Loom workspace-1 700
   }
   Loom workspace-2 900; Shot 'spaces-island'; Loom workspace-1 700
+  # Which monitor a workspace is on is only asked when there is more than one.
+  Ensure-Nothing
+  function Add-Monitors([string[]]$Sizes, [int]$Count = 0) {
+    if (-not $Count) { $Count = $Sizes.Count }
+    $ProgressPreference = 'SilentlyContinue'
+    $t = Join-Path $env:TEMP 'vdd'; New-Item -ItemType Directory -Force $t, C:\VirtualDisplayDriver | Out-Null
+    Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip' -OutFile "$t\v.zip"
+    Invoke-WebRequest 'https://github.com/nefarius/nefcon/releases/download/v1.21.1/nefcon_v1.21.1.zip' -OutFile "$t\n.zip"
+    Expand-Archive "$t\v.zip" "$t\v" -Force; Expand-Archive "$t\n.zip" "$t\n" -Force
+    $res = ($Sizes | ForEach-Object { $w, $h = $_ -split 'x'; "<resolution><width>$w</width><height>$h</height><refresh_rate>60</refresh_rate></resolution>" }) -join ''
+    $xml = "<?xml version='1.0' encoding='utf-8'?><vdd_settings><monitors><count>$Count</count></monitors><gpu><friendlyname>default</friendlyname></gpu><global><g_refresh_rate>60</g_refresh_rate></global><resolutions>$res</resolutions></vdd_settings>"
+    Set-Content C:\VirtualDisplayDriver\vdd_settings.xml $xml
+    $inf = Get-ChildItem "$t\v" -Recurse -Filter *.inf | Select-Object -First 1
+    $cat = Get-ChildItem "$t\v" -Recurse -Filter *.cat | Select-Object -First 1
+    $sig = Get-AuthenticodeSignature $cat.FullName
+    if ($sig.SignerCertificate) { $c = "$t\v.cer"; [IO.File]::WriteAllBytes($c, $sig.SignerCertificate.RawData); certutil -addstore -f TrustedPublisher $c | Out-Null; certutil -addstore -f Root $c | Out-Null }
+    $nef = Get-ChildItem "$t\n" -Recurse -Filter nefconw.exe | Where-Object FullName -match 'x64' | Select-Object -First 1
+    if (-not $nef) { $nef = Get-ChildItem "$t\n" -Recurse -Filter nefconc.exe | Where-Object FullName -match 'x64' | Select-Object -First 1 }
+    & $nef.FullName --create-device-node --class-name Display --class-guid '4D36E968-E325-11CE-BFC1-08002BE10318' --hardware-id 'Root\MttVDD' 2>&1 | Out-Host
+    & $nef.FullName --install-driver --inf-path $inf.FullName 2>&1 | Out-Host
+    Start-Sleep -Seconds 4
+    DisplaySwitch.exe /extend; Start-Sleep -Seconds 3
+  }
+  Add-Monitors '1920x1080','1920x1080'; Start-Sleep -Seconds 5
+  Fresh
+  foreach ($how in 'mouse', 'keys') {
+    Go-Page 'Spaces'; [void](Like $how 'Yours\.Choose \{ 0: 4 \}')
+    $did = Like $how 'Yours\.Here \{ 0: true'
+    Check "always on this monitor by $how" ($did -and (Becomes { (File-Now) -match '(?s)number = 4.{0,80}monitor = .+\S' } 'monitor')) ((File-Now) -replace "`r?`n", ' | ')
+    $did = Like $how 'Yours\.Here \{ 0: false'
+    Check "on any again by $how" ($did -and (Becomes { (File-Now) -notmatch 'monitor = .\\' } 'any')) ((File-Now) -replace "`r?`n", ' | ')
+    Shot "spaces-monitor-$how"; Ensure-Nothing
+  }
   "spaces: $($script:good) ok, $($script:bad) failed so far"
 }
 
