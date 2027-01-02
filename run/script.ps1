@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts work
+& ./monkey.ps1 -Seed 51 -Minutes 1.6
 "script exit: $LASTEXITCODE"
