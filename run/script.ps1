@@ -1,2 +1,2 @@
-& ./dark.ps1 
+& ./dark-probe.ps1 
 "script exit: $LASTEXITCODE"
