@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part spaces
+& ./monkey.ps1 -Seed 2
 "script exit: $LASTEXITCODE"
