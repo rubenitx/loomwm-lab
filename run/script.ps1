@@ -1,2 +1,2 @@
-& ./controls.ps1 settings
+& ./taskbar.ps1 
 "script exit: $LASTEXITCODE"
