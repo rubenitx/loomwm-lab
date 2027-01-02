@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 35 -Minutes 6
+& ./greet.ps1 -Exes loomwm
 "script exit: $LASTEXITCODE"
