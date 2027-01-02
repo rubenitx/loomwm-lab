@@ -1,2 +1,2 @@
-& ./yoursbring.ps1 
+& ./controls.ps1 -Part about,timer,media,answers
 "script exit: $LASTEXITCODE"
