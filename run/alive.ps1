@@ -15,7 +15,7 @@ foreach ($theme in 'dark','light') {
   Loom settings 2000
   Shot "$theme-panel"
   foreach ($p in $pages[1..8] + $pages[0]) {
-    $at = (State).press | Where-Object { $_.Tap -eq "Show($p)" -or $_.Tap -eq "Show(Page.$p)" -or $_.Tap -match "Show\(.*$p\)" } | Select-Object -First 1
+    $at = (State).press | Where-Object { $_.Tap -match "Page\.$p\b" } | Select-Object -First 1
     if (-not $at) { "no tab $p"; (State).press | Select-Object -First 12 | Out-String; continue }
     # The pointer comes from below, so the first frames are the hint.
     Move-To $at.X ($at.Y + 120); Start-Sleep -Milliseconds 500
@@ -23,7 +23,7 @@ foreach ($theme in 'dark','light') {
     Record ($at.X - 48) ($at.Y - 20) 130 40 500 "$theme-$p-hint"
     Button 2; Button 4
     Start-Sleep -Milliseconds 30
-    $now = (State).press | Where-Object { $_.Tap -match "Show\(.*$p\)" } | Select-Object -First 1
+    $now = (State).press | Where-Object { $_.Tap -match "Page\.$p\b" } | Select-Object -First 1
     Record ($now.X - 65) ($now.Y - 20) 130 40 1700 "$theme-$p"
     Move-To $now.X ($now.Y + 200); Start-Sleep -Milliseconds 400
     Shot "$theme-$p-rest"
