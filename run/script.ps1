@@ -1,2 +1,2 @@
-& ./together.ps1 desk
+& ./births.ps1 -Exes loomwm
 "script exit: $LASTEXITCODE"
