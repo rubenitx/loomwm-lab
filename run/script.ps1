@@ -1,2 +1,2 @@
-& ./answers.ps1 
+& ./islands.ps1 -Part page
 "script exit: $LASTEXITCODE"
