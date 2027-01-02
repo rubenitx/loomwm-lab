@@ -1,7 +1,7 @@
 # Speed of starting and of opening, old.exe (0.3.0) against new.exe on the same machine, one after the other.
 # Starting: from the process to the first answer of its main loop, which begins with the islands drawn.
 # Opening: from the command or the key to the moment the loop answers again, its first frame committed.
-param([int]$Starts = 12, [int]$Times = 25, [int]$Page = 0)
+param([int]$Starts = 12, [int]$Times = 25, [switch]$PagesOnly)
 . ./certify-lib.ps1
 Add-Type -Namespace F -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern int GetGuiResources(System.IntPtr p, int what);'
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
@@ -30,6 +30,7 @@ Set-Content $Toml '[look]'
 # The first of all pays for what Windows reads once: not counted.
 foreach ($exe in 'old', 'new') { $s = One-Start $exe; Start-Sleep 5; Quit $exe }
 $r = @{}
+if (-not $PagesOnly) {
 foreach ($i in 1..$Starts) {
   foreach ($exe in $(if ($i % 2) { 'old', 'new' } else { 'new', 'old' })) {
     $s = One-Start $exe; Start-Sleep 5; $s.p.Refresh()
@@ -41,11 +42,13 @@ foreach ($i in 1..$Starts) {
   }
 }
 foreach ($k in 'window', 'ready', 'cpu', 'MB', 'handles', 'gdi', 'user') { foreach ($exe in 'old', 'new') { "start $k $exe : $(Stats $r["$exe $k"])" } }
+}
 foreach ($round in 1, 2) {
   foreach ($exe in 'old', 'new') {
     $script:index = @{}; $n = 0; foreach ($l in & "$Bin\$exe\loomc.exe" list) { $script:index[($l -split ' ')[0]] = $n; $n++ }
     $s = One-Start $exe; Start-Sleep 6
     $t = @{}
+    if (-not $PagesOnly) {
     # The first of each by itself: nothing is warm yet.
     foreach ($what in 'search', 'clock', 'settings', 'overview') {
       $t["$what first"] += , (Timed { Do-It $what }); Start-Sleep -Milliseconds 900; Tap 0x1B; Start-Sleep -Milliseconds 900
@@ -57,10 +60,11 @@ foreach ($round in 1, 2) {
         Tap 0x1B; Start-Sleep -Milliseconds 550
       }
     }
+    }
     # Every page, by Tab and Enter: the first thing Tab reaches is the cross, then the tabs in their order.
     foreach ($i in 1..6) {
       $tabs = if ($exe -eq 'old') { 7 } else { 9 }
-      foreach ($page in $(if ($Page) { @($Page) } else { 1..$tabs })) {
+      foreach ($page in 1..$tabs) {
         Do-It 'settings'; Start-Sleep -Milliseconds 900
         foreach ($k in 0..$page) { Tap 0x09 25 }
         Start-Sleep -Milliseconds 300
