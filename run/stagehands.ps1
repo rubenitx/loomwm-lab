@@ -20,16 +20,9 @@ Stop-Process -Name ServerManager -Force -ErrorAction SilentlyContinue
 Get-Process SystemProperties* -ErrorAction SilentlyContinue | Stop-Process -Force
 Stop-Process -Name explorer -Force; Start-Sleep -Seconds 4; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 4 }
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
-# "Test Mode" and the like are written by the layer of the icons, over the wallpaper: without that layer the
-# wallpaper is clean, in the pictures and in what loomwm takes of it.
-Add-Type -Namespace Lab -Name D -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindowExW(System.IntPtr p, System.IntPtr a, string c, System.IntPtr t);'
-$hosts = @([Lab.D]::FindWindowExW([IntPtr]::Zero, [IntPtr]::Zero, 'Progman', [IntPtr]::Zero))
-$w = [IntPtr]::Zero; while (($w = [Lab.D]::FindWindowExW([IntPtr]::Zero, $w, 'WorkerW', [IntPtr]::Zero)) -ne [IntPtr]::Zero) { $hosts += $w }
-function Unsign { foreach ($h in $hosts) { $v = [Lab.D]::FindWindowExW($h, [IntPtr]::Zero, 'SHELLDLL_DefView', [IntPtr]::Zero); if ($v -ne [IntPtr]::Zero) { [void][Lab.H]::ShowWindow($v, 0); "layer of the icons hidden" } } }
 # The terminal the machine itself works in is not part of the picture.
 Add-Type -Namespace Lab -Name H -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int c);'
 Get-Process WindowsTerminal -ErrorAction SilentlyContinue | ForEach-Object { [void][Lab.H]::ShowWindow($_.MainWindowHandle, 0) }
-Unsign
 New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 $flags = '--no-first-run', '--no-default-browser-check', '--disable-features=msEdgeOnRampFRE,msEdgeSidebarV2', '--force-dark-mode', '--hide-crash-restore-bubble'
@@ -43,6 +36,8 @@ Write-Host "`n$e[90m  PS ~\loomwm>$e[0m " -NoNewline; Start-Sleep 900
 $folder = 'C:\loom'; foreach ($d in 'app', 'assets', 'cli', 'core', 'glass', 'tools', 'win') { New-Item -ItemType Directory -Force "$folder\$d" | Out-Null }; Copy-Item strip.blood.txt "$folder\core\strip.blood"; foreach ($f in 'LICENSE-APACHE', 'LICENSE-MIT', 'README.md', 'workspace.blood') { Set-Content "$folder\$f" 'x' }
 function Settings($text) { Set-Content "$env:APPDATA\loomwm\settings.toml" $text }
 function Open-Desk {
+  # The bench as it is with nothing on it: unsign.py learns from it where the machine writes on the wallpaper.
+  Save-Shot empty.png
   # One after another, so that the strip has them in this order.
   Start-Process $edge ($flags + '--new-window' + ('file:///' + (Resolve-Path notes.html).Path.Replace('\', '/'))); Start-Sleep -Seconds 8
   Start-Process C:\code\Code.exe -ArgumentList $folder, "$folder\core\strip.blood"; Start-Sleep -Seconds 13
