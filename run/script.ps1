@@ -1,2 +1,2 @@
-& ./together.ps1 screens
+& ./yours.ps1 
 "script exit: $LASTEXITCODE"
