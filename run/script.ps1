@@ -32,6 +32,8 @@ Loom search; Start-Sleep -Milliseconds 900; & $send '{DOWN}' 1800; Save-Shot pre
 # Another workspace, seen from here with the pointer on its place in the island.
 Settings $bare.Replace("name = `"Web`"", "name = `"Web`"`nicon = `"globe`"").Replace("name = `"Docs`"", "name = `"Docs`"`nicon = `"book`"").Replace("name = `"Files`"", "name = `"Files`"`nicon = `"briefcase`""); Start-Sleep -Seconds 2
 Glide 1500 1078 958 32 20; Start-Sleep -Milliseconds 2000; Save-Shot glimpse.png; Move-To 1500 1078; Start-Sleep -Milliseconds 900
+# A timer of one minute, to see the island when the time is up; it folds by itself after half a minute.
+Loom search; Start-Sleep -Milliseconds 900; & $send 'timer 1 tea' 900; & $send '{ENTER}' 62000; Save-Shot timer.png; Start-Sleep -Seconds 31
 Loom workspace-1; Start-Sleep -Milliseconds 1200
 # Workspaces with a picture and the programs that open in them.
 $full = $dark.Replace("name = `"Web`"", "name = `"Web`"`nicon = `"globe`"").Replace("name = `"Docs`"", "name = `"Docs`"`nicon = `"book`"").Replace("name = `"Files`"", "name = `"Files`"`nicon = `"briefcase`"")
