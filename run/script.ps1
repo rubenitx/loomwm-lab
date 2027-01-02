@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts mixed -Only floats
+& ./screens.ps1 -Layouts mixed,home2right,work -Only floats
 "script exit: $LASTEXITCODE"
