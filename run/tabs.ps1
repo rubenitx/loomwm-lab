@@ -45,7 +45,12 @@ Loom focus-down 200; Loom focus-down 900; Check 'down, down: the last' ((Front) 
 # 4. Over everything and back; wider; another workspace and back.
 Loom fullscreen 900; Check 'a tab takes the whole screen' ((Rect-Of T3) -match '^0,0 1920x1080'); Loom fullscreen 900; Check 'and is a tab again' ((Rect-Of T3) -eq (Rect-Of T1))
 Loom workspace-4 900; Check 'on another workspace none is seen' ((Seen) -eq ''); Loom workspace-1 1000; Check 'back, the same one' ((Front) -eq 'T3' -and -not (On-Screen 'T1'))
-Loom overview 1300; Shot overview; Loom overview 1100
+Loom overview 1300; Shot overview
+# From afar: the keys turn them, and what shows of one behind can be pressed.
+Tap 0x26 20; Start-Sleep -Milliseconds 700; Shot overview-up; Tap 0x28 20; Start-Sleep -Milliseconds 600
+$spot = @((State).lines | Where-Object { $_ -match "^spot $([int64](Win-Of 'T1')) (-?\d+) (-?\d+) (\d+) (\d+)" } | ForEach-Object { [pscustomobject]@{ X = [int]$Matches[1]; Y = [int]$Matches[2]; W = [int]$Matches[3] } })[0]
+"T1 from afar at $($spot.X),$($spot.Y)"; Click ($spot.X + [int]($spot.W / 2)) ($spot.Y + 3); Start-Sleep -Milliseconds 1300; Shot overview-in
+Check 'pressing what shows of a tab behind goes to it' ((Front) -eq 'T1' -and (On-Screen 'T1') -and -not (On-Screen 'T3')); Loom focus-down 300; Loom focus-down 900
 Loom mosaic 1000; Check 'in a mosaic all are seen' ((Seen) -eq 'T1 T2 T3 T4'); Shot mosaic; Loom mosaic 1000; Check 'and then tabs again' (-not (On-Screen 'T1') -and (On-Screen 'T3'))
 # 5. One closes; one is taken out.
 [void][Cert]::PostMessageW((Win-Of 'T3'), 0x10, $Z, $Z); Start-Sleep 1; "closed: seen [$(Seen)] front '$(Front)'"; Check 'closing one shows another' ((On-Screen 'T2') -or (On-Screen 'T1'))
