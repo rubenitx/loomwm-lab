@@ -1,2 +1,2 @@
-& ./islands.ps1 screens
+& ./births.ps1 
 "script exit: $LASTEXITCODE"
