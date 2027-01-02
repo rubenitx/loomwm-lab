@@ -1,2 +1,2 @@
-& ./alive2.ps1 
+& ./together.ps1 -Part screens
 "script exit: $LASTEXITCODE"
