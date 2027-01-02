@@ -1,2 +1,2 @@
-& ./controls.ps1 yours
+& ./drag.ps1 -Seed 9 -Times 400
 "script exit: $LASTEXITCODE"
