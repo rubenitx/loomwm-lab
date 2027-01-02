@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 202
+& ./fast-rest.ps1 
 "script exit: $LASTEXITCODE"
