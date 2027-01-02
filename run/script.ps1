@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts mixed
+& ./room.ps1 
 "script exit: $LASTEXITCODE"
