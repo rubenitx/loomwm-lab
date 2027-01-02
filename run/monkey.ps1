@@ -3,8 +3,9 @@
 # open and the keyboard is on a window of the desk, the settings file can be read, no modifier is left
 # pressed and nobody has the pointer. Undoing and doing again never lose a window, and the keyboard that
 # followed the mouse is given back. Needs lib.ps1 beside it as certify-lib.ps1.
-param([int]$Seed = 1, [double]$Minutes = 5, [int]$Every = 40)
+param([int]$Seed = 1, [double]$Minutes = 5, [int]$Every = 40, [switch]$Log)
 . ./certify-lib.ps1
+$NoLog = -not $Log
 Add-Type -Namespace Cert -Name X -MemberDefinition '[DllImport("user32.dll")] public static extern bool FlashWindow(System.IntPtr h, bool i); [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h); [DllImport("user32.dll", EntryPoint="SystemParametersInfoW")] public static extern bool Spi(uint what, uint a, ref uint v, uint f);'
 $r = New-Object System.Random $Seed
 function Roll([int]$n) { $r.Next($n) }
@@ -45,9 +46,9 @@ function Random-Settings {
   if ((Roll 12) -eq 0) { return Pick @('[look', "gap = = 3", "[layout]`ngap = `"wide`"", '') }
   $taps = Pick @('', 'remap = { capslock = "ctrl" }', 'double_tap = { ctrl = "search" }', 'double_tap = { alt = "overview", shift = "workspace-back" }', 'double_tap = { shift = "settings" }')
   $corner = Pick @('"none"', '"none"', '"overview"', '"search"', '"settings"')
-  "[look]`nmotion = $(Pick @('0.0','0.7','1.0','1.6'))`nfocus = `"$(Pick @('thread','aura','off'))`"`nappearance = `"$(Pick @('auto','dark','light'))`"`nmaterial = `"$(Pick @('solid','glass'))`"`ndim = $(Pick @(0,0,40,70))`n" +
+  "[look]`nmotion = $(Pick @('0.0','0.7','1.0','1.6'))`nfocus = `"$(Pick @('thread','aura','off'))`"`nappearance = `"$(Pick @('auto','dark','light'))`"`nlight = `"$(Pick @('app','app','wallpaper','#8bb2ff'))`"`nmaterial = `"$(Pick @('solid','glass'))`"`ndim = $(Pick @(0,0,40,70))`n" +
   "[layout]`ngap = $(Roll 41)`nedge = $(Roll 81)`nsolo = $(Pick @('true','false'))`ncentering = `"$(Pick @('never','overflow','always'))`"`nwidths = $(Pick @('[0.3333, 0.5, 0.6667]', '[0.25, 0.75]', '[1.0]', '[0.5, 1.0]'))`n" +
-  "[island]`ntitle = $(Pick @('true','false'))`nhide = $(Pick @('false','false','true'))`nsize = $(Pick @('0.8','0.85','1.0','1.2','1.6'))`nseconds = $(Pick @('true','false'))`nprocessor = $(Pick @('true','false'))`nmedia = $(Pick @('true','false'))`n" +
+  "[island]`npeek = $(Pick @('true','true','false'))`ntitle = $(Pick @('true','false'))`nhide = $(Pick @('false','false','true'))`nsize = $(Pick @('0.8','0.85','1.0','1.2','1.6'))`nseconds = $(Pick @('true','false'))`nprocessor = $(Pick @('true','false'))`nmedia = $(Pick @('true','false'))`n" +
   "[mouse]`nfocus = $(Pick @('false','true'))`nfollow = $(Pick @('false','true'))`ncorner = $corner`n" +
   "[taskbar]`nstyle = `"$(Pick @('default','default','hidden'))`"`n[input]`nnatural_scroll = $(Pick @('true','false'))`n$taps`n" + (Rule-Text)
 }
@@ -57,7 +58,7 @@ $chords = @(
   @(@(0x12), 0x22), @(@(0x12), 0x21), @(@(0x12), 0xBE), @(@(0x12), 0xBC), @(@(0x12), 0xBB), @(@(0x12, 0x10), 0x46), @(@(0x12, 0x10), 0x0D), @(@(0x12, 0x10), 0xBC), @(@(0x12, 0x10), 0x43),
   @(@(0x12, 0x10), 0x42), @(@(0x12, 0x10), 0x4D), @(@(0x12, 0x10), 0x20), @(@(0x12, 0x10), 0x53), @(@(0x12, 0x10), 0x4F), @(@(0x12), 0x20), @(@(0x12), 0x20), @(@(0x12), 0x31), @(@(0x12), 0x32), @(@(0x12), 0x33),
   @(@(0x12, 0x10), 0x31), @(@(0x12, 0x10), 0x32), @(@(0x12), 0xBF), @(@(0x12, 0x10), 0xBF), @(@(0x12, 0x10), 0x52), @(@(0x12), 0xC0), @(@(0x12), 0xDC),
-  @(@(0x12, 0x10), 0x5A), @(@(0x12, 0x10), 0x59), @(@(0x12, 0x10), 0x41), @(@(0x12, 0x10), 0x44))
+  @(@(0x12, 0x10), 0x5A), @(@(0x12, 0x10), 0x59), @(@(0x12, 0x10), 0x41), @(@(0x12, 0x10), 0x44), @(@(0x12, 0x10), 0x54), @(@(0x12, 0x10), 0x54))
 $keys = @(0x1B, 0x1B, 0x1B, 0x0D, 0x09, 0x20, 0x25, 0x26, 0x27, 0x28, 0x08, 0x2E, 0x41, 0x42, 0x4D, 0x31, 0x70, 0x74, 0x10, 0x11, 0x12, 0x14, 0x21, 0x22)
 function Where-To {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -79,8 +80,26 @@ function Back-And-Forth {
   if ($lost -and -not $hung.Count) { Fail "$($did -join ' ') lost $($lost -join ', ') (had $($before -join ' '), has $($after -join ' '))" }
   "$($did -join ' ')"
 }
+# The pointer on a number or an icon of the island, long enough for the glimpse or passing by; and an icon
+# carried along it, to another place, another workspace, or far away.
+function On-Island {
+  $at = @((State).press | Where-Object { $_.Tap -match '^Tap\.(Window|Space)' -and $_.Y -lt 60 })
+  if (-not $at) { return 'nothing on the island' }
+  $p = Pick $at
+  if ((Roll 2) -eq 0 -or $p.Tap -notmatch 'Window') { Move-To $p.X $p.Y; Start-Sleep -Milliseconds (Pick @(60, 250, 450, 800)); if ((Roll 3) -eq 0) { $q = Pick $at; Move-To $q.X $q.Y; Start-Sleep -Milliseconds (Roll 500) }; return "hover $($p.Tap) at $($p.X)" }
+  $x = 620 + (Roll 680); $y = Pick @(12, 26, 40, 40, 70, 300)
+  Move-To $p.X $p.Y; Button 2
+  foreach ($i in 1..6) { Move-To ([int]($p.X + ($x - $p.X) * $i / 6)) ([int]($p.Y + ($y - $p.Y) * $i / 6)) }
+  Start-Sleep -Milliseconds (Roll 500)
+  $how = Roll 12
+  if ($how -eq 0) { Tap 0x1B 8 } elseif ($how -eq 1) { Loomc (Pick @('workspace-2', 'tabs', 'close-nothing', 'overview', 'undo', 'pause')) | Out-Null; Start-Sleep -Milliseconds 300 }
+  Button 4
+  "carry $($p.Tap) $($p.X) -> $x,$y$(if ($how -lt 2) { " meanwhile $how" })"
+}
 function Act {
-  $k = Roll 112
+  $k = Roll 132
+  if ($k -ge 112 -and $k -lt 126) { return On-Island }
+  if ($k -ge 126) { Loomc tabs | Out-Null; return 'loomc tabs' }
   if ($k -ge 100 -and $k -lt 106) { $t = Pick $typed; if ((Open-Now) -ne 'search') { Loomc search | Out-Null; Start-Sleep -Milliseconds 350 }; if ((Open-Now) -eq 'search') { [System.Windows.Forms.SendKeys]::SendWait(($t -replace '([+^%~(){}\[\]])', '{$1}')); if ($t -notmatch 'github|Windows' -and (Roll 2)) { Start-Sleep -Milliseconds 150; Tap 0x0D 8 } }; return "search $t" }
   if ($k -ge 106 -and $k -lt 109) { return Back-And-Forth }
   if ($k -ge 109) { $c = Pick @('follow', 'dim', 'undo', 'redo', 'float'); Loomc $c | Out-Null; return "loomc $c" }
