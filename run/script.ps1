@@ -1,2 +1,2 @@
-& ./fast-rest.ps1 
+& ./fast-stall.ps1 
 "script exit: $LASTEXITCODE"
