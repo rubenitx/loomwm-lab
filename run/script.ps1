@@ -1,2 +1,2 @@
-& ./pages.ps1 
+& ./together.ps1 hide
 "script exit: $LASTEXITCODE"
