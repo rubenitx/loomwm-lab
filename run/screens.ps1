@@ -801,19 +801,22 @@ public static class Path1 {
   public static string Done() { on = false; th.Join(); return String.Join(" > ", seen.ToArray()); }
 }
 "@
+# What a build made for the occasion says of each window it has placed (`told<<` ... `>>` in its state).
+$script:toldSoFar = 0
+function Tell-All { $all = (& "$Bin\loomc.exe" state) -join "`n"; if ($all -match '(?s)told<<\n(.*?)>>') { $t = $Matches[1]; if ($t.Length -gt $script:toldSoFar) { $t.Substring($script:toldSoFar).TrimEnd() -split "`n" | ForEach-Object { "      $_" } }; $script:toldSoFar = $t.Length } }
 function Walk-Floats {
   foreach ($m in @(Screens | Sort-Object { $_.Bounds.X })) {
     foreach ($who in 'U1', 'M1a') {
       if (-not (Handle $who)) { continue }
       foreach ($i in 1..20) { if ((Focused).Title -eq $who) { break }; Loom $(if ($i -eq 1) { 'focus-first' } elseif ($i % 6) { 'focus-right' } else { 'monitor-next' }); Start-Sleep -Milliseconds 350 }
-      foreach ($i in 1..8) { if ((Own $who) -eq $m.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700 }
+      foreach ($i in 1..8) { if ((Own $who) -eq $m.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700; "    moved"; Tell-All }
       foreach ($shape in 'its column', 'stacked') {
         if ($shape -eq 'stacked') { Loom stack; Start-Sleep -Milliseconds 700 }
         $tiled = Show-Rect (Frame (Handle $who)); [Path1]::Watch((Handle $who)); Loom float; Start-Sleep -Milliseconds 900; $path = [Path1]::Done()
         $want = (Row $who).Want; $f = Frame (Handle $who)
         $ok = ([Math]::Abs($want.X - $f.X) + [Math]::Abs($want.Y - $f.Y) + [Math]::Abs($want.W - $f.W) + [Math]::Abs($want.H - $f.H)) -le 24 -and $f.W -le $m.Work.W -and (Screen-Of $f).Name -eq $m.Name
         Check "$who ($shape) floats on $($m.Name) at $($m.Scale)" $ok "was $tiled, want $(Show-Rect $want), seen $path"
-        Loom float; Start-Sleep -Milliseconds 900; if ($shape -eq 'stacked') { Loom unstack; Start-Sleep -Milliseconds 700 }
+        Tell-All; Loom float; Start-Sleep -Milliseconds 900; "    back"; Tell-All; if ($shape -eq 'stacked') { Loom unstack; Start-Sleep -Milliseconds 700 }
       }
     }
   }
