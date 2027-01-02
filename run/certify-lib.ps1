@@ -51,10 +51,10 @@ public static class Cert {
   class Witness { public string Name; public readonly List<double[]> Held = new List<double[]>(); }
   static readonly List<Witness> witnesses = new List<Witness>();
   [DllImport("dwmapi.dll")] static extern int DwmFlush();
-  static void Watch(string name, double usual, Action act) {
+  static void Watch(string name, double usual, Action act, ThreadPriority how = ThreadPriority.AboveNormal) {
     var w = new Witness { Name = name }; witnesses.Add(w);
     var t = new Thread(() => { while (on) { var from = clock.Elapsed.TotalMilliseconds; act(); var to = clock.Elapsed.TotalMilliseconds; if (to - from > usual) lock (w.Held) w.Held.Add(new double[] { from, to }); } });
-    t.IsBackground = true; t.Priority = ThreadPriority.AboveNormal; t.Start();
+    t.IsBackground = true; t.Priority = how; t.Start();
   }
   static string Meanwhile(double from, double to) {
     var s = "";
@@ -65,6 +65,8 @@ public static class Cert {
     on = true; clock.Start(); witnesses.Clear();
     Watch("machine", 50, () => Thread.Sleep(10));
     Watch("explorer", 50, () => { IntPtr q; SendMessageTimeoutW(FindWindowW("Progman", null), 0, IntPtr.Zero, IntPtr.Zero, 0, 3000, out q); Thread.Sleep(10); });
+    // Two milliseconds of work that wait for their turn as those of anybody do: the ones that draw in software too.
+    Watch("turn", 60, () => { Thread.Sleep(8); var w = Stopwatch.StartNew(); double x = 1; for (int i = 0; i < 400000; i++) x = Math.Sqrt(x + i); if (x < 0) on = false; }, ThreadPriority.Normal);
     Watch("compositor", 90, () => { if (DwmFlush() != 0) Thread.Sleep(15); });
     thread = new Thread(() => {
       IntPtr h = IntPtr.Zero; IntPtr r;
