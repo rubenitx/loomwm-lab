@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part glimpse
+& ./login.ps1 
 "script exit: $LASTEXITCODE"
