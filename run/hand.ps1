@@ -1,6 +1,8 @@
 # How far behind the pointer the knob of a slider goes: it is dragged at a steady speed and, frame by frame, where the
 # middle of the knob is seen is compared with where the pointer was. Also how long the main loop takes to answer meanwhile.
+# Windows PowerShell, whose Add-Type finds the drawing classes by itself.
 param([int]$Times = 3, [int]$Speed = 320)
+if ($PSVersionTable.PSVersion.Major -gt 5) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Times $Times -Speed $Speed; return }
 . ./certify-lib.ps1
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
