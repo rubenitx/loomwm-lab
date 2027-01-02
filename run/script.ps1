@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 51 -Minutes 1.6 -Log
+& ./controls.ps1 matrix
 "script exit: $LASTEXITCODE"
