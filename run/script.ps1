@@ -1,2 +1,2 @@
-& ./islands.ps1 ring
+& ./controls.ps1 -Part welcome,clock,search,islands
 "script exit: $LASTEXITCODE"

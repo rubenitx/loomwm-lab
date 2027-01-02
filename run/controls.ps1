@@ -7,6 +7,14 @@ $script:bad = 0; $script:good = 0
 function Check([string]$What, [bool]$Ok, $Seen = '') { [Cert]::Doing = "after $What"; if ($Ok) { $script:good++ } else { $script:bad++; "FAIL  $What   [$Seen]" } }
 function File-Now { "$(Get-Content $Toml -Raw)" }
 function Has([string]$Path, [string]$Raw) { $k = $Path.Split('.')[-1]; (File-Now) -match ('(?m)^\s*"?' + $k + '"?\s*=\s*' + [regex]::Escape($Raw) + '\s*(#.*)?$') }
+# The file is written by another thread: a slow disk makes it late, which is said, and is not the same as lost.
+function Becomes([scriptblock]$Test, [string]$What) {
+  $w = [System.Diagnostics.Stopwatch]::StartNew(); $ok = [bool](& $Test)
+  while (-not $ok -and $w.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 25; $ok = [bool](& $Test) }
+  if ($ok -and $w.ElapsedMilliseconds -gt 60) { $script:late += "$What $($w.ElapsedMilliseconds) ms" }
+  $ok
+}
+$script:late = @()
 function Nothing-Open { foreach ($i in 1..4) { if ((Open-Now) -match '^nothing') { return $true }; Tap 0x1B; Start-Sleep -Milliseconds 700 }; (Open-Now) -match '^nothing' }
 function Ensure-Nothing { if (-not (Nothing-Open)) { "STUCK open: $(Open-Now) front=$(Front)"; Shot "stuck-$([DateTime]::Now.Ticks)"; Loom quit 1500; Start-Loom $null } }
 function Find-Press([string]$Tap) { (State).press | Where-Object { $_.Tap -eq $Tap } | Select-Object -First 1 }
@@ -190,9 +198,9 @@ if ($Part -contains 'shortcuts') {
     $did = By-Mouse $t
     Check "record $name by click" ($did -and (State).hand -match 'recording Option\.Some') (State).hand
     Down 0x11; Down 0x12; Tap 0x78; Up 0x12; Up 0x11; Start-Sleep -Milliseconds 700
-    Check "record $name takes the keys" ((File-Now) -match "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') "$((State).hand) $((File-Now) -replace "`r?`n", ' | ')"
+    Check "record $name takes the keys" ((Becomes { (File-Now) -match "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" } "recorded $name") -and (State).hand -match 'recording Option\.None') "$((State).hand) $((File-Now) -replace "`r?`n", ' | ')"
     [void](By-Mouse $t); Tap 0x08; Start-Sleep -Milliseconds 700
-    Check "record $name cleared by Backspace" ((File-Now) -notmatch "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" -and (State).hand -match 'recording Option\.None') ((File-Now) -replace "`r?`n", ' | ')
+    Check "record $name cleared by Backspace" ((Becomes { (File-Now) -notmatch "(ctrl\+alt|mod\+ctrl)\+f9`"?\s*=\s*`"$name`"" } "cleared $name") -and (State).hand -match 'recording Option\.None') ((File-Now) -replace "`r?`n", ' | ')
     Set-Content $Toml '[look]'; Start-Sleep -Milliseconds 500
   }
   foreach ($t in $some) {
@@ -237,9 +245,9 @@ if ($Part -contains 'keyboard') {
     $did = By-Mouse $t
     Check "key $vk picked by click" ($did -and (State).hand -match "picking $vk$") (State).hand
     Tap 0x74; Start-Sleep -Milliseconds 600
-    Check "key $vk acts as F5" ((File-Now) -match 'remap' -and (State).hand -match 'picking 0$') ((File-Now) -replace "`r?`n", ' | ')
+    Check "key $vk acts as F5" ((Becomes { (File-Now) -match 'remap' } "key $vk as F5") -and (State).hand -match 'picking 0$') ((File-Now) -replace "`r?`n", ' | ')
     $did = By-Mouse "Tap.Remap { from: $vk, to: 0 }"
-    Check "key $vk gets its own back" ($did -and (File-Now) -notmatch 'f5') "$did $((File-Now) -replace "`r?`n", ' | ')"
+    Check "key $vk gets its own back" ($did -and (Becomes { (File-Now) -notmatch 'f5' } "key $vk back")) "$did $((File-Now) -replace "`r?`n", ' | ')"
     if ($i++ % 7 -eq 0) {
       $did = By-Keys $t; $on = (State).hand -match "picking $vk$"; Tap 0x1B; Start-Sleep -Milliseconds 300
       Check "key $vk picked by keys, Esc leaves it" ($did -and $on -and (State).hand -match 'picking 0$' -and (Open-Now) -match '^settings') "$did $on $(Open-Now)"
@@ -354,8 +362,11 @@ if ($Part -contains 'search') {
   Add-Type -AssemblyName System.Windows.Forms
   function Type-It([string]$t) { [System.Windows.Forms.SendKeys]::SendWait(($t -replace '([+^%~(){}\[\]])', '{$1}')); Start-Sleep -Milliseconds 600 }
   foreach ($w in 'C1', 'C3', 'C2') {
-    Loom search 900; Type-It $w; Tap 0x0D; Start-Sleep -Milliseconds 900
-    Check "window $w by Enter" ((Front) -eq $w -and (Open-Now) -eq 'nothing') "$(Front) $(Open-Now)"
+    Loom search 900; Type-It $w; $before = (State).lines; Tap 0x0D
+    $trail = foreach ($t in 1..30) { Front; Start-Sleep -Milliseconds 30 }
+    $ok = (Front) -eq $w -and (Open-Now) -eq 'nothing'
+    Check "window $w by Enter" $ok "$(Front) $(Open-Now)"
+    if (-not $ok) { '  before:'; $before | Where-Object { $_ -match '^(found|typed|open|hand|[* ] w)' } | ForEach-Object { "    $_" }; "  front every 30 ms: $($trail -join ' ')"; '  after:'; (State).lines | Where-Object { $_ -match '^(open|hand|[* ] w)' } | ForEach-Object { "    $_" } }
   }
   Loom search 900; Tap 0x0D; Start-Sleep -Milliseconds 900; Check 'Enter alone goes back to the one before' ((Front) -eq 'C3') (Front)
   Loom search 900; $p = @((State).press | Where-Object Tap -match '^Tap\.Found \{ 0: 1 \}')[0]; $t = (State).found[1].Detail; Click $p.X $p.Y; Start-Sleep -Milliseconds 900
@@ -400,7 +411,9 @@ if ($Part -contains 'islands') {
   foreach ($w in 'C1', 'C2', 'C3') { Loom focus-first 300 }
   function Icons { @((State).press | Where-Object Tap -match '^Tap\.Window') }
   function Id($p) { if ($p.Tap -match '0: (\d+)') { [long]$Matches[1] } }
-  foreach ($p in Icons) {
+  foreach ($tap in @(Icons | ForEach-Object Tap)) {
+    # Where it is now: the island changes its width.
+    $p = Icons | Where-Object Tap -eq $tap | Select-Object -First 1
     Click $p.X $p.Y; Start-Sleep -Milliseconds 800
     Check "icon click gives it the keyboard" ([Cert]::GetForegroundWindow() -eq [IntPtr](Id $p)) "$(Front), wanted '$([Cert]::Title([IntPtr](Id $p)))' $([Cert]::Class([IntPtr](Id $p))) visible $([Cert]::IsWindowVisible([IntPtr](Id $p))) iconic $([Cert]::IsIconic([IntPtr](Id $p)))"
     Move-To $p.X $p.Y; Start-Sleep -Milliseconds 300
@@ -452,6 +465,7 @@ if ($Part -contains 'islands') {
 }
 
 "TOTAL: $($script:good) ok, $($script:bad) failed"
+if ($script:late) { "late in the file: $($script:late -join " | ")" }
 [Cert]::Report('answers while pressing everything')
 [Cert]::Worst(25)
 [Cert]::Stop()
