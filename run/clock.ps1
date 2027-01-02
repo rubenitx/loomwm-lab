@@ -36,7 +36,7 @@ function Crop([string]$name, [int]$x, [int]$y, [int]$w, [int]$h, [int]$zoom = 1)
   $o = New-Object System.Drawing.Bitmap ($w * $zoom), ($h * $zoom); $g = [System.Drawing.Graphics]::FromImage($o)
   $g.InterpolationMode = 'NearestNeighbor'; $g.PixelOffsetMode = 'Half'; $g.DrawImage($i, 0, 0, $o.Width, $o.Height); $g.Dispose(); $o.Save("$Out\$name.png"); $i.Dispose(); $o.Dispose()
 }
-function Tray-Shot($name) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; Crop $name ($b.Width - 320) ($b.Height - 64) 320 64 4 }
+function Tray-Shot($name) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; Crop $name ($b.Width - 640) ($b.Height - 100) 640 100 2 }
 function Centre { $r = Icon-Rect; if ($r) { @([int](($r[0] + $r[2]) / 2), [int](($r[1] + $r[3]) / 2)) } }
 function Press-Icon { $c = Centre; if (-not $c) { 'BAD no icon to press'; return }; Click $c[0] $c[1]; Start-Sleep -Milliseconds 1200 }
 function Menu-Window { $m = [Cert]::FindWindowW('#32768', [NullString]::Value); if ($m -ne $Z -and [Cert]::IsWindowVisible($m)) { $m } }
@@ -47,7 +47,7 @@ function Menu-Click([int]$i) {
   $r = New-Object int[] 4; [void][Tr]::GetMenuItemRect([IntPtr]::Zero, [Tr]::MenuOf($m), $i, $r)
   Click ([int](($r[0] + $r[2]) / 2)) ([int](($r[1] + $r[3]) / 2)); Start-Sleep -Milliseconds 1200
 }
-function Tip-Shot($name) { Move-To 700 400; Start-Sleep -Milliseconds 600; $c = Centre; Move-To $c[0] $c[1]; Start-Sleep -Milliseconds 1500; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; Crop $name ($b.Width - 500) ($b.Height - 140) 500 140 2; Move-To 700 400 }
+function Tip-Shot($name) { Move-To 700 400; Start-Sleep -Milliseconds 600; $c = Centre; Move-To $c[0] $c[1]; Start-Sleep -Milliseconds 300; foreach ($d in 2, -2, 1, -1) { [Cert]::mouse_event(1, $d, 0, 0, $Z); Start-Sleep -Milliseconds 100 }; Start-Sleep -Seconds 2; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; Crop $name ($b.Width - 500) ($b.Height - 140) 500 140 2; Move-To 700 400 }
 function Tray-Names {
   $bar = [System.Windows.Automation.AutomationElement]::FromHandle([Cert]::FindWindowW('Shell_TrayWnd', [NullString]::Value))
   $all = $bar.FindAll('Descendants', (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Button)))
@@ -79,7 +79,9 @@ Press-Icon; Check 'press again closes them' ((Open-Now) -eq 'nothing') (Open-Now
 Press-Icon; Check 'and a third opens' ((Open-Now) -like 'settings*') (Open-Now)
 $c = Centre; Move-To $c[0] $c[1]; Button 2; Start-Sleep -Milliseconds 1200; Button 4; Start-Sleep -Milliseconds 1200
 Check 'a slow press closes them' ((Open-Now) -eq 'nothing') (Open-Now)
-Press-Icon; Click 600 500; Start-Sleep -Milliseconds 1200; Check 'a click elsewhere closes them' ((Open-Now) -eq 'nothing') (Open-Now)
+Press-Icon; Move-To $c[0] $c[1]; Button 2; Start-Sleep -Milliseconds 400; Button 4; Start-Sleep -Milliseconds 1200
+Check 'and one held for less' ((Open-Now) -eq 'nothing') (Open-Now)
+Press-Icon; Click 250 850; Start-Sleep -Milliseconds 1200; Check 'a click elsewhere closes them' ((Open-Now) -eq 'nothing') (Open-Now)
 Press-Icon; Check 'and the press after that opens' ((Open-Now) -like 'settings*') (Open-Now)
 Tap 0x1B; Start-Sleep -Milliseconds 900
 
