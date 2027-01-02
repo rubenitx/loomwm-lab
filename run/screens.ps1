@@ -829,10 +829,12 @@ function Walk-Edges {
   Set-Content $file "$had`n[layout]`ngap = 0`nedge = 0`n"; Start-Sleep -Seconds 2
   foreach ($who in 'U1', 'M1a') {
     foreach ($m in @(Screens | Sort-Object { $_.Bounds.X })) {
-      foreach ($i in 1..20) { if ((Focused).Title -eq $who) { break }; Loom $(if ($i -eq 1) { 'focus-first' } elseif ($i % 6) { 'focus-right' } else { 'monitor-next' }); Start-Sleep -Milliseconds 350 }
+      Loom "workspace-$((Row $who).Space)"; Start-Sleep -Milliseconds 900; Loom focus-first; foreach ($i in 1..8) { if ((Focused).Title -eq $who) { break }; Loom focus-right; Start-Sleep -Milliseconds 350 }
       foreach ($i in 1..8) { if ((Own $who) -eq $m.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700 }
       # Alone in a workspace of its own on that monitor.
-      Loom move-to-workspace-9; Start-Sleep -Milliseconds 400; Loom workspace-9; Start-Sleep -Milliseconds 1200; Tell-All
+      $alone = if ($who -eq 'U1') { 9 } else { 8 }
+      if ((Row $who).Space -ne $alone) { Loom "move-to-workspace-$alone"; Start-Sleep -Milliseconds 400; Loom "workspace-$alone"; Start-Sleep -Milliseconds 1200 }
+      Tell-All
       foreach ($i in 1..8) { if ((Own $who) -eq $m.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 900 }
       $f = Frame (Handle $who); $want = (Row $who).Want; $b = 9 * $m.Scale
       $ok = [Math]::Abs($want.X - $f.X) -le $b -and [Math]::Abs($want.Y - $f.Y) -le $b -and [Math]::Abs($want.W - $f.W) -le 2 * $b -and [Math]::Abs($want.H - $f.H) -le 2 * $b
@@ -843,13 +845,13 @@ function Walk-Edges {
   $all = @(Screens | Sort-Object { $_.Bounds.X })
   foreach ($n in 0..($all.Count - 2)) {
     $left = $all[$n]; $right = $all[$n + 1]; if ($left.Scale -eq $right.Scale) { continue }
-    foreach ($i in 1..20) { if ((Focused).Title -eq 'U1') { break }; Loom $(if ($i -eq 1) { 'focus-first' } elseif ($i % 6) { 'focus-right' } else { 'monitor-next' }); Start-Sleep -Milliseconds 350 }
+    Loom "workspace-$((Row 'U1').Space)"; Start-Sleep -Milliseconds 900; Loom focus-first; foreach ($i in 1..8) { if ((Focused).Title -eq 'U1') { break }; Loom focus-right; Start-Sleep -Milliseconds 350 }
     foreach ($i in 1..8) { if ((Own 'U1') -eq $left.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700 }
     if ((Row 'U1').Kind -ne 'Floating') { Loom float; Start-Sleep -Milliseconds 900 }
     $g = Grip 'U1'; $f = Frame (Handle 'U1')
     Drag 'U1' ($right.Bounds.X - [int]($f.W * 0.6) + ($g[0] - $f.X)) ($left.Work.Y + [int]($left.Work.H / 4))
     Start-Sleep -Milliseconds 1200; $f = Frame (Handle 'U1'); $seen = @(Show-Rect $f)
-    foreach ($i in 1..3) { Loom workspace-8; Start-Sleep -Milliseconds 900; Loom workspace-back; Start-Sleep -Milliseconds 1100; $seen += Show-Rect (Frame (Handle 'U1')) }
+    foreach ($i in 1..3) { Loom workspace-7; Start-Sleep -Milliseconds 900; Loom workspace-back; Start-Sleep -Milliseconds 1100; $seen += Show-Rect (Frame (Handle 'U1')) }
     $z = Frame (Handle 'U1')
     Check "U1 across $($left.Name) and $($right.Name) is as it was after three trips" ([Math]::Abs($z.X - $f.X) -le 6 -and [Math]::Abs($z.W - $f.W) -le 6 -and [Math]::Abs($z.H - $f.H) -le 6) ($seen -join ' > ')
     Loom float; Start-Sleep -Milliseconds 900
