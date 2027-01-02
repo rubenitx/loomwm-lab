@@ -252,6 +252,8 @@ $Plans = @{
   work       = @((M L 0 0 1920 1080 100 -Primary), (M A -3840 0 1920 1080 100), (M B -1920 0 1920 1080 100))
   workmiddle = @((M A 0 0 1920 1080 100 -Primary), (M L -1920 0 1920 1080 125), (M B -3840 0 1920 1080 100))
   mixed      = @((M A 0 0 3840 2160 200 -Primary), (M L 3840 0 1920 1080 100), (M B 5760 0 1080 1920 100 -Turn 1))
+  twice      = @((M L 0 0 1920 1080 125 -Primary), (M A 1920 0 3840 2160 200))
+  quarter    = @((M L 0 0 1920 1080 125 -Primary), (M A 1920 0 1920 1080 100))
 }
 $script:dev = @{ L = '\\.\DISPLAY1' }
 # The one made primary goes to 0,0 and the others with it.
@@ -456,10 +458,11 @@ function Walk-Drags {
       }
       # Floating across, then back to its column.
       if (Go-To $from.Name) {
-        $t = (Focused).Title; Loom float; Start-Sleep -Milliseconds 800
+        $t = (Focused).Title; $was = Show-Rect (Frame (Handle $t)); Loom float; Start-Sleep -Milliseconds 800; $was += " -> $(Show-Rect (Frame (Handle $t)))"
         Drag $t ($to.Work.X + [int]($to.Work.W / 3)) ($to.Work.Y + [int]($to.Work.H / 3))
+        $seen = @(); $w = [Diagnostics.Stopwatch]::StartNew(); foreach ($at in 0, 30, 60, 120, 250, 500, 1000) { while ($w.ElapsedMilliseconds -lt $at) { Start-Sleep -Milliseconds 5 }; $seen += Show-Rect (Frame (Handle $t)) }
         Desk-Ok "floating $t dragged $tag" -Strips
-        Check "floating $t is on the monitor it was dragged to" ((Own $t) -eq $to.Name) "$t at $(Show-Rect (Row $t).Want)"
+        Check "floating $t is on the monitor it was dragged to" ((Own $t) -eq $to.Name) "$t at $(Show-Rect (Row $t).Want), was $was, after: $($seen -join ' | ')"
         Loom float; Desk-Ok "back to a column after floating $tag"
       }
     }
@@ -503,7 +506,11 @@ function Walk-Islands {
         $gap = $m.Bounds.X + $m.Bounds.W - ($a.X + $a.W)
         Check "clock panel at the right of monitor $k" ($gap -ge 0 -and $gap -le 40 * $m.Scale -and $a.Y -eq $m.Bounds.Y) "$(Show-Rect $a) gap $gap"
       } else {
-        $off = [Math]::Abs(($a.X + $a.W / 2) - ($m.Bounds.X + $m.Bounds.W / 2))
+        # The search has the window chosen in it beside it, at its right: what is in the middle is the search, 760 wide,
+        # or 608 where the islands are small.
+        $middle = $m.Bounds.X + $m.Bounds.W / 2
+        $wide = @($a.W); if ($what -eq 'search') { $wide += (776 * $m.Scale), (620 * $m.Scale), 776, 620 }
+        $off = ($wide | ForEach-Object { [Math]::Abs($a.X + $_ / 2 - $middle) } | Measure-Object -Minimum).Minimum
         Check "$what centred at the top of monitor $k" ($off -le 2 * $m.Scale -and $a.Y -eq $m.Bounds.Y) "$(Show-Rect $a), $off px off"
       }
       # In logical pixels it is as large on every monitor that has room for it.
@@ -763,6 +770,94 @@ function Walk-Empty {
   Desk-Ok 'after the empty monitor' -Strips
 }
 
+# One of a program that knows nothing of scales, floating, taken from a monitor to the other and back: it is always as
+# large as its program made it, times the scale of where it is.
+function Walk-Unaware {
+  foreach ($i in 1..12) { if ((Focused).Title -eq 'U1') { break }; Loom $(if ($i -eq 1) { 'focus-first' } else { 'focus-right' }); Start-Sleep -Milliseconds 500 }
+  Loom float; Start-Sleep -Milliseconds 900
+  $screens = @(Screens | Sort-Object { $_.Bounds.X }); $own = Screen-Of (Frame (Handle 'U1')); $f = Frame (Handle 'U1')
+  $wide = $f.W / $own.Scale; $high = $f.H / $own.Scale; "U1 is $([int]$wide)x$([int]$high) at 100 %"
+  foreach ($i in 1..12) {
+    foreach ($to in @($screens | Where-Object Name -ne (Screen-Of (Frame (Handle 'U1'))).Name)) {
+      $how = if ($i % 3) { 'title' } else { 'alt' }
+      Drag 'U1' ($to.Work.X + [int]($to.Work.W / 3)) ($to.Work.Y + [int]($to.Work.H / 3)) -Alt:($how -eq 'alt')
+      $seen = @(); $w = [Diagnostics.Stopwatch]::StartNew()
+      foreach ($at in 0, 30, 60, 120, 250, 500, 1000) { while ($w.ElapsedMilliseconds -lt $at) { Start-Sleep -Milliseconds 5 }; $f = Frame (Handle 'U1'); $seen += "$($f.W)x$($f.H)" }
+      $on = Screen-Of $f; $want = (Row 'U1').Want
+      $ok = $on.Name -eq $to.Name -and [Math]::Abs($f.W - $wide * $on.Scale) -le 12 * $on.Scale -and [Math]::Abs($f.H - $high * $on.Scale) -le 12 * $on.Scale
+      Check "$i U1 by $how to $($to.Name) keeps its size" $ok "on $($on.Name) $($on.Scale), want $(Show-Rect $want), seen $($seen -join ' ')"
+    }
+  }
+}
+
+# A window floated and back on every monitor, alone and sharing its column, with every place it is seen in on the way.
+Add-Type -TypeDefinition @"
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Threading;
+public static class Path1 {
+  [StructLayout(LayoutKind.Sequential)] struct R { public int l, t, r, b; }
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out R r, int n);
+  static volatile bool on; static Thread th; static List<string> seen;
+  public static void Watch(IntPtr h) { on = true; seen = new List<string>(); th = new Thread(() => { while (on) { R r; if (DwmGetWindowAttribute(h, 9, out r, 16) == 0) { var s = String.Format("{0},{1} {2}x{3}", r.l, r.t, r.r - r.l, r.b - r.t); if (seen.Count == 0 || seen[seen.Count - 1] != s) seen.Add(s); } Thread.Sleep(1); } }); th.IsBackground = true; th.Start(); }
+  public static string Done() { on = false; th.Join(); return String.Join(" > ", seen.ToArray()); }
+}
+"@
+# What a build made for the occasion says of each window it has placed (`told<<` ... `>>` in its state).
+$script:toldSoFar = 0
+function Tell-All { $all = (& "$Bin\loomc.exe" state) -join "`n"; if ($all -match '(?s)told<<\n(.*?)>>') { $t = $Matches[1]; if ($t.Length -gt $script:toldSoFar) { $t.Substring($script:toldSoFar).TrimEnd() -split "`n" | ForEach-Object { "      $_" } }; $script:toldSoFar = $t.Length } }
+function Walk-Floats {
+  foreach ($m in @(Screens | Sort-Object { $_.Bounds.X })) {
+    foreach ($who in 'U1', 'M1a') {
+      if (-not (Handle $who)) { continue }
+      foreach ($i in 1..20) { if ((Focused).Title -eq $who) { break }; Loom $(if ($i -eq 1) { 'focus-first' } elseif ($i % 6) { 'focus-right' } else { 'monitor-next' }); Start-Sleep -Milliseconds 350 }
+      foreach ($i in 1..8) { if ((Own $who) -eq $m.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700; "    moved"; Tell-All }
+      foreach ($shape in 'its column', 'stacked') {
+        if ($shape -eq 'stacked') { Loom stack; Start-Sleep -Milliseconds 700 }
+        $tiled = Show-Rect (Frame (Handle $who)); [Path1]::Watch((Handle $who)); Loom float; Start-Sleep -Milliseconds 900; $path = [Path1]::Done()
+        $want = (Row $who).Want; $f = Frame (Handle $who)
+        $ok = ([Math]::Abs($want.X - $f.X) + [Math]::Abs($want.Y - $f.Y) + [Math]::Abs($want.W - $f.W) + [Math]::Abs($want.H - $f.H)) -le 24 -and $f.W -le $m.Work.W -and (Screen-Of $f).Name -eq $m.Name
+        Check "$who ($shape) floats on $($m.Name) at $($m.Scale)" $ok "was $tiled, want $(Show-Rect $want), seen $path"
+        Tell-All; Loom float; Start-Sleep -Milliseconds 900; "    back"; Tell-All; if ($shape -eq 'stacked') { Loom unstack; Start-Sleep -Milliseconds 700 }
+      }
+    }
+  }
+}
+
+# Without margin nor gap, alone on each monitor and so up to every edge of it, where its invisible border is on the next
+# one; and floating across two monitors, off to another workspace and back three times.
+function Walk-Edges {
+  $file = "$env:APPDATA\loomwm\settings.toml"; $had = Get-Content $file -Raw
+  Set-Content $file "$had`n[layout]`ngap = 0`nedge = 0`n"; Start-Sleep -Seconds 2
+  foreach ($who in 'U1', 'M1a') {
+    foreach ($m in @(Screens | Sort-Object { $_.Bounds.X })) {
+      Loom "workspace-$((Row $who).Space)"; Start-Sleep -Milliseconds 900; Loom focus-first; foreach ($i in 1..8) { if ((Focused).Title -eq $who) { break }; Loom focus-right; Start-Sleep -Milliseconds 350 }
+      foreach ($i in 1..8) { if ((Own $who) -eq $m.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700 }
+      # Alone in a workspace of its own on that monitor.
+      $alone = if ($who -eq 'U1') { 9 } else { 8 }
+      if ((Row $who).Space -ne $alone) { Loom "move-to-workspace-$alone"; Start-Sleep -Milliseconds 400; Loom "workspace-$alone"; Start-Sleep -Milliseconds 1200 }
+      Tell-All
+      foreach ($i in 1..8) { if ((Own $who) -eq $m.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 900 }
+      $f = Frame (Handle $who); $want = (Row $who).Want; $b = 9 * $m.Scale
+      $ok = [Math]::Abs($want.X - $f.X) -le $b -and [Math]::Abs($want.Y - $f.Y) -le $b -and [Math]::Abs($want.W - $f.W) -le 2 * $b -and [Math]::Abs($want.H - $f.H) -le 2 * $b
+      Check "$who up to the edges of $($m.Name) at $($m.Scale)" $ok "want $(Show-Rect $want), real $(Show-Rect $f)"
+    }
+  }
+  Set-Content $file $had; Start-Sleep -Seconds 2
+  $all = @(Screens | Sort-Object { $_.Bounds.X })
+  foreach ($n in 0..($all.Count - 2)) {
+    $left = $all[$n]; $right = $all[$n + 1]; if ($left.Scale -eq $right.Scale) { continue }
+    Loom "workspace-$((Row 'U1').Space)"; Start-Sleep -Milliseconds 900; Loom focus-first; foreach ($i in 1..8) { if ((Focused).Title -eq 'U1') { break }; Loom focus-right; Start-Sleep -Milliseconds 350 }
+    foreach ($i in 1..8) { if ((Own 'U1') -eq $left.Name) { break }; Loom move-to-monitor-next; Start-Sleep -Milliseconds 700 }
+    if ((Row 'U1').Kind -ne 'Floating') { Loom float; Start-Sleep -Milliseconds 900 }
+    $g = Grip 'U1'; $f = Frame (Handle 'U1')
+    Drag 'U1' ($right.Bounds.X - [int]($f.W * 0.6) + ($g[0] - $f.X)) ($left.Work.Y + [int]($left.Work.H / 4))
+    Start-Sleep -Milliseconds 1200; $f = Frame (Handle 'U1'); $seen = @(Show-Rect $f)
+    foreach ($i in 1..3) { Loom workspace-7; Start-Sleep -Milliseconds 900; Loom workspace-back; Start-Sleep -Milliseconds 1100; $seen += Show-Rect (Frame (Handle 'U1')) }
+    $z = Frame (Handle 'U1')
+    Check "U1 across $($left.Name) and $($right.Name) is as it was after three trips" ([Math]::Abs($z.X - $f.X) -le 6 -and [Math]::Abs($z.W - $f.W) -le 6 -and [Math]::Abs($z.H - $f.H) -le 6) ($seen -join ' > ')
+    Loom float; Start-Sleep -Milliseconds 900
+  }
+}
+
 # ---------------------------------------------------------------- one layout
 function Run-Layout([string]$name) {
   $script:layout = $name; $plan = $Plans[$name]
@@ -776,6 +871,9 @@ function Run-Layout([string]$name) {
   Start-Loom
   Desk-Ok 'start: every window where it should be' -Strips -Ms 6000
   Pictures 'start'
+  if ($Only -match 'unaware') { Walk-Unaware }
+  if ($Only -match 'floats') { Walk-Floats; Calm }
+  if ($Only -match 'edges') { Walk-Edges; Calm }
   if (-not $Only -or $Only -match 'keys') { Walk-Keys; Calm }
   if (-not $Only -or $Only -match 'drags') { Reset-Desk; Walk-Drags; Calm }
   if (-not $Only -or $Only -match 'islands') { Reset-Desk; Walk-Islands }
