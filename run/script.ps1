@@ -1,2 +1,2 @@
-& ./slider.ps1 
+& ./screens.ps1 -Layouts mixed
 "script exit: $LASTEXITCODE"
