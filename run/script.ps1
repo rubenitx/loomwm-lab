@@ -1,2 +1,2 @@
-& ./glow.ps1 
+& ./dim.ps1 
 "script exit: $LASTEXITCODE"
