@@ -115,7 +115,7 @@ Check 'one that does not start: windows where they were' ((Places) -eq $places) 
 About; Shot 'about-didnotstart'; Close-All
 Check 'the folder and the .bad go' (-not (Test-Path "$dir\loomwm.exe.bad") -and -not (Test-Path "$data\update\loomwm.exe")) "$(Get-ChildItem $dir)"
 # W2: one that runs 4 s and then dies: the old one comes back and says so.
-Serve 'dies'; [void](Press-Tap 'Tap.LookNow' 2500); $was = (Running).ProcessId
+Serve 'dies'; About; [void](Press-Tap 'Tap.LookNow' 2500); $was = (Running).ProcessId
 [void](Press-Tap 'Tap.Upgrade' 100)
 $seenNew = $false; foreach ($i in 1..40) { Start-Sleep -Milliseconds 250; if (@(Running).CommandLine -match '--updated') { $seenNew = $true; break } }
 Check 'dies after 4 s: the new one did run' $seenNew "$(@(Running).CommandLine)"
