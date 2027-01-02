@@ -1,2 +1,2 @@
-& ./updates.ps1 
+& ./controls.ps1 about
 "script exit: $LASTEXITCODE"
