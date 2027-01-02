@@ -1,2 +1,2 @@
-& ./islands.ps1 main
+& ./monkey.ps1 -Seed 901
 "script exit: $LASTEXITCODE"
