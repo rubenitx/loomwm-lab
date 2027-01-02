@@ -22,7 +22,7 @@ Start-Process notepad; Start-Process notepad; Start-Sleep 4
 "on: $(Use 10) million cycles a second, with seconds and the processor; front '$(Front)'"
 [void][Cert]::PostMessageW([IntPtr]0xffff, 0x112, [IntPtr]0xF170, [IntPtr]2); $ear.Wait(8, 0)
 "screen $($ear.State)"; $ear.Wait(3, 9)
-$n = Draws; "off: $(Use 10) million cycles a second, $((Draws) - $n) draws"; Get-Content "$Out\err-*.txt" | Select-Object -Last 6
+foreach ($k in 1..8) { $n = Draws; "off: $(Use 4) million cycles a second, $((Draws) - $n) draws" }
 Loomc pause | Out-Null; $ear.Wait(2, 9); "off and paused: $(Use 10)"; Loomc pause | Out-Null
 Get-Content "$Out\err-*.txt" | Select-Object -Last 4
 # Something changes while nobody looks.
