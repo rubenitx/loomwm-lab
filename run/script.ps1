@@ -1,2 +1,2 @@
-& ./frozen.ps1 -Times 2
+& ./drag.ps1 -Seed 5 -Times 400
 "script exit: $LASTEXITCODE"
