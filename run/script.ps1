@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts home3
+& ./controls.ps1 mouse,light,looks
 "script exit: $LASTEXITCODE"
