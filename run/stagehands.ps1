@@ -14,6 +14,8 @@ Add-Type -Namespace Lab -Name P -MemberDefinition '[DllImport("user32.dll", Char
 [void][Lab.P]::SystemParametersInfoW(20, 0, (Resolve-Path dusk.jpg).Path, 3)
 $r = [IntPtr]::Zero; [void][Lab.P]::SendMessageTimeoutW([IntPtr]0xffff, 0x1A, [IntPtr]::Zero, 'ImmersiveColorSet', 2, 2000, [ref]$r)
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideIcons 1 -Type DWord
+# Nor is the number of the build that Windows writes on the wallpaper of a bench.
+Set-ItemProperty 'HKCU:\Control Panel\Desktop' PaintDesktopVersion 0 -Type DWord
 Stop-Process -Name ServerManager -Force -ErrorAction SilentlyContinue
 Get-Process SystemProperties* -ErrorAction SilentlyContinue | Stop-Process -Force
 Stop-Process -Name explorer -Force; Start-Sleep -Seconds 4; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 4 }

@@ -17,12 +17,16 @@ foreach ($i in 1..2) { Loom focus-right; Start-Sleep -Milliseconds 900 }; Loom o
 Loom focus-last; Start-Sleep -Milliseconds 900; Loom move-to-workspace-3; Start-Sleep -Milliseconds 1200; Loom workspace-1; Start-Sleep -Milliseconds 1000; Loom focus-last; Start-Sleep -Milliseconds 900; Loom move-to-workspace-2; Start-Sleep -Milliseconds 1200; Loom workspace-1; Start-Sleep -Milliseconds 1000; Loom focus-first; Start-Sleep -Milliseconds 900; Loom focus-right; Start-Sleep -Milliseconds 900
 Loom overview; Start-Sleep -Milliseconds 1800; Save-Shot overview.png; Loom overview; Start-Sleep -Milliseconds 1200
 Loom search; Start-Sleep -Milliseconds 900; & $send 'wi' 1500; Save-Shot search.png; & $send '{ESC}' 900
-Loom search; Start-Sleep -Milliseconds 900; & $send '20{%} of 350' 1500; Save-Shot answers.png; & $send '{ESC}' 900
 Loom clock; Start-Sleep -Milliseconds 1700; Save-Shot clock.png; & $send '{ESC}' 900
 Loom welcome; Start-Sleep -Milliseconds 2200; & $send '{ENTER}' 3600; & $send '{ENTER}' 3300; Save-Shot welcome.png; & $send '{ESC}' 1000
 Settings "[look]`nappearance = `"light`"$names"; Start-Sleep -Seconds 2; Loom settings; Start-Sleep -Milliseconds 1900; Save-Shot settings.png; Loom settings; Start-Sleep -Milliseconds 1200
 
-# More than windows.
+# More than windows. Those that are cut close have no name of a window at the left, and the bare ones an
+# empty workspace behind, so that nothing is left half said at an edge.
+$bare = $dark.Replace("[taskbar]", "[island]`ntitle = false`n[taskbar]")
+Settings $bare; Start-Sleep -Seconds 2; Loom workspace-5; Start-Sleep -Milliseconds 1500
+Loom search; Start-Sleep -Milliseconds 900; & $send '20{%} of 350' 1500; Save-Shot answers.png; & $send '{ESC}' 900
+Loom workspace-1; Start-Sleep -Milliseconds 1200
 # Workspaces with a picture and the programs that open in them.
 $full = $dark.Replace("name = `"Web`"", "name = `"Web`"`nicon = `"globe`"").Replace("name = `"Mail`"", "name = `"Mail`"`nicon = `"mail`"").Replace("name = `"Files`"", "name = `"Files`"`nicon = `"briefcase`"")
 $rules = "`n[[rule]]`napp = `"msedge.exe`"`nspace = 1`n[[rule]]`napp = `"code.exe`"`nspace = 1`n[[rule]]`napp = `"windowsterminal.exe`"`nspace = 1"
@@ -36,7 +40,7 @@ Loom workspace-1; Start-Sleep -Milliseconds 900; Loom focus-first; Start-Sleep -
 Settings $full.Replace("appearance = `"dark`"", "appearance = `"dark`"`ndim = 60"); Start-Sleep -Seconds 2; Save-Shot dim.png; Settings $full; Start-Sleep -Seconds 2
 # A window that goes with you: a note that stays while the workspace changes.
 Set-Content C:\loom\today.txt "Today`r`n`r`n- the bread`r`n- call the garage at five`r`n- water the plants`r`n- Marta's book"
-Start-Process notepad C:\loom\today.txt; Start-Sleep -Seconds 4; Loom follow; Start-Sleep -Seconds 2; Loom workspace-2; Start-Sleep -Seconds 2; Save-Shot follow.png
+Start-Process notepad C:\loom\today.txt; Start-Sleep -Seconds 4; Loom follow; Start-Sleep -Seconds 2; Settings $full.Replace("[taskbar]", "[island]`ntitle = false`n[taskbar]"); Loom workspace-2; Start-Sleep -Seconds 2; Save-Shot follow.png; Settings $full
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1; Loom workspace-1; Start-Sleep -Milliseconds 1200; Loom focus-first; Start-Sleep -Milliseconds 900
 # What is playing: a song of our own, with a woven cover, in a page that is then put away.
 $page = (Get-Content C:\media\play.html -Raw -Encoding UTF8)
@@ -45,13 +49,13 @@ $page = [regex]::Replace($page, '(?s)function cover\(i\).*?function tell\(\)', $
 Set-Content C:\media\play.html $page -Encoding UTF8
 Play-Page one; Start-Sleep -Seconds 3
 $e = Get-Process msedge | Where-Object { $_.MainWindowTitle -match '^Loom one' } | Select-Object -First 1
-[void][Lab.H]::ShowWindow($e.MainWindowHandle, 6); Start-Sleep -Seconds 2; Loom focus-first; Start-Sleep -Seconds 2; Move-To 1500 1078; Start-Sleep -Seconds 1
+[void][Lab.H]::ShowWindow($e.MainWindowHandle, 6); Start-Sleep -Seconds 2; Settings $full.Replace("[taskbar]", "[island]`ntitle = false`n[taskbar]"); Loom workspace-5; Start-Sleep -Seconds 2; Move-To 1500 1078; Start-Sleep -Seconds 1
 Save-Shot media-still.png
-# The round island is the first dark thing after the one in the middle: found along its top rim.
+# The round island is the last dark thing towards the clock: found along its top rim.
 $bmp = [System.Drawing.Bitmap]::FromFile((Resolve-Path ../out/media-still.png).Path)
-function Dark($x) { $c = $bmp.GetPixel($x, 15); [Math]::Max($c.R, [Math]::Max($c.G, $c.B)) -lt 30 }
-$x = 960; while (Dark $x) { $x++ }; while ($x -lt 1600 -and -not (Dark $x)) { $x++ }; $bmp.Dispose()
-"media island from x=$x"
-Move-To ($x + 16) 32; Start-Sleep -Milliseconds 1800; Save-Shot media.png
-Move-To 1500 1078
+function Dark($x) { $c = $bmp.GetPixel($x, 15); [Math]::Max($c.R, [Math]::Max($c.G, $c.B)) -lt 22 }
+$x = 1600; while ($x -gt 960 -and -not ((Dark $x) -and (Dark ($x - 6)))) { $x-- }; $bmp.Dispose()
+"media island up to x=$x"
+Move-To ($x - 20) 32; Start-Sleep -Milliseconds 1800; Save-Shot media.png
+Move-To 1500 1078; Start-Sleep -Seconds 1; Loom clock; Start-Sleep -Milliseconds 1700; Save-Shot media-panel.png; & $send '{ESC}' 900
 Loom quit; $p.WaitForExit(5000) | Out-Null; "exit: $($p.ExitCode)"
