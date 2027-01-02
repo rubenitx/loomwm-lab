@@ -77,4 +77,5 @@ foreach ($round in 1, 2) {
     Quit $exe
   }
 }
+Get-Content "$Out\err-new-*.txt" | Where-Object { $_ -match "SLOW|PART" } | Group-Object { $_ -replace "\d+ ms", "" } | Sort-Object Count -Descending | Select-Object -First 30 | ForEach-Object { "$($_.Count) x $($_.Group[0])" }
 Stop-Process $forms
