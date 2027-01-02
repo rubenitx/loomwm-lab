@@ -6,7 +6,7 @@
 [Dpi]::Scale('\\.\DISPLAY1', 125); Start-Sleep -Seconds 2
 $send = { param($k, $ms = 350) [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds $ms }
 Add-Type -Namespace K -Name B -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.IntPtr extra);'
-$names = "`n[updates]`ncheck = false`n[taskbar]`nstyle = `"hidden`"`n[[workspace]]`nnumber = 1`nname = `"Web`"`n[[workspace]]`nnumber = 2`nname = `"Mail`"`n[[workspace]]`nnumber = 3`nname = `"Files`""
+$names = "`n[updates]`ncheck = false`n[taskbar]`nstyle = `"hidden`"`n[[workspace]]`nnumber = 1`nname = `"Web`"`n[[workspace]]`nnumber = 2`nname = `"Docs`"`n[[workspace]]`nnumber = 3`nname = `"Files`""
 $dark = "[look]`nappearance = `"dark`"$names"
 Settings $dark
 $p = Start-Process ./loomwm.exe -ArgumentList '--log' -PassThru -RedirectStandardError ../out/err.txt; Start-Sleep -Seconds 4
@@ -26,9 +26,15 @@ Settings "[look]`nappearance = `"light`"$names"; Start-Sleep -Seconds 2; Loom se
 $bare = $dark.Replace("[taskbar]", "[island]`ntitle = false`n[taskbar]")
 Settings $bare; Start-Sleep -Seconds 2; Loom workspace-5; Start-Sleep -Milliseconds 1500
 Loom search; Start-Sleep -Milliseconds 900; & $send '20{%} of 350' 1500; Save-Shot answers.png; & $send '{ESC}' 900
+# The window chosen in the search, seen beside it.
+Settings $bare.Replace("title = false", "title = false`nclock = false"); Start-Sleep -Seconds 2
+Loom search; Start-Sleep -Milliseconds 900; & $send '{DOWN}' 1800; Save-Shot preview.png; & $send '{ESC}' 900
+# Another workspace, seen from here with the pointer on its place in the island.
+Settings $bare.Replace("name = `"Web`"", "name = `"Web`"`nicon = `"globe`"").Replace("name = `"Docs`"", "name = `"Docs`"`nicon = `"book`"").Replace("name = `"Files`"", "name = `"Files`"`nicon = `"briefcase`""); Start-Sleep -Seconds 2
+Glide 1500 1078 958 32 20; Start-Sleep -Milliseconds 2000; Save-Shot glimpse.png; Move-To 1500 1078; Start-Sleep -Milliseconds 900
 Loom workspace-1; Start-Sleep -Milliseconds 1200
 # Workspaces with a picture and the programs that open in them.
-$full = $dark.Replace("name = `"Web`"", "name = `"Web`"`nicon = `"globe`"").Replace("name = `"Mail`"", "name = `"Mail`"`nicon = `"mail`"").Replace("name = `"Files`"", "name = `"Files`"`nicon = `"briefcase`"")
+$full = $dark.Replace("name = `"Web`"", "name = `"Web`"`nicon = `"globe`"").Replace("name = `"Docs`"", "name = `"Docs`"`nicon = `"mail`"").Replace("name = `"Files`"", "name = `"Files`"`nicon = `"briefcase`"")
 $rules = "`n[[rule]]`napp = `"msedge.exe`"`nspace = 1`n[[rule]]`napp = `"code.exe`"`nspace = 1`n[[rule]]`napp = `"windowsterminal.exe`"`nspace = 1"
 Settings "$full$rules"; Start-Sleep -Seconds 2; Loom settings; Start-Sleep -Milliseconds 1900; & $send '{RIGHT}' 1500; Save-Shot spaces.png; Loom settings; Start-Sleep -Milliseconds 1200
 # Yours with a shortcut.
