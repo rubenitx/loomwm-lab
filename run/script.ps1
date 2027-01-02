@@ -1,2 +1,2 @@
-& ./hand.ps1 -Times 1
+& ./hand.ps1 -Times 3
 "script exit: $LASTEXITCODE"
