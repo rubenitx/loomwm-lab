@@ -1,2 +1,2 @@
-& ./births.ps1 -Exes loomwm
+& ./goto.ps1 
 "script exit: $LASTEXITCODE"
