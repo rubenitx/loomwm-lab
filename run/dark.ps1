@@ -22,6 +22,7 @@ Start-Process notepad; Start-Process notepad; Start-Sleep 4
 [void][Cert]::PostMessageW([IntPtr]0xffff, 0x112, [IntPtr]0xF170, [IntPtr]2); $ear.Wait(8, 0)
 "screen $($ear.State)"; $ear.Wait(3, 9)
 "off: $(Use 10) million cycles a second"
+Get-Content "$Out\err-*.txt" | Select-Object -Last 4
 # Something changes while nobody looks.
 Loomc focus-left | Out-Null; $ear.Wait(2, 9)
 Move-To 400 400; [void][Cert]::PostMessageW([IntPtr]0xffff, 0x112, [IntPtr]0xF170, [IntPtr](-1)); $ear.Wait(8, 1)
