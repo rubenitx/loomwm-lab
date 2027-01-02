@@ -1,2 +1,2 @@
-& ./drag.ps1 -Seed 9 -Times 400
+& ./monkey.ps1 -Seed 4 -Minutes 4
 "script exit: $LASTEXITCODE"
