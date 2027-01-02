@@ -252,6 +252,8 @@ $Plans = @{
   work       = @((M L 0 0 1920 1080 100 -Primary), (M A -3840 0 1920 1080 100), (M B -1920 0 1920 1080 100))
   workmiddle = @((M A 0 0 1920 1080 100 -Primary), (M L -1920 0 1920 1080 125), (M B -3840 0 1920 1080 100))
   mixed      = @((M A 0 0 3840 2160 200 -Primary), (M L 3840 0 1920 1080 100), (M B 5760 0 1080 1920 100 -Turn 1))
+  twice      = @((M L 0 0 1920 1080 125 -Primary), (M A 1920 0 3840 2160 200))
+  quarter    = @((M L 0 0 1920 1080 125 -Primary), (M A 1920 0 1920 1080 100))
 }
 $script:dev = @{ L = '\\.\DISPLAY1' }
 # The one made primary goes to 0,0 and the others with it.
@@ -503,9 +505,11 @@ function Walk-Islands {
         $gap = $m.Bounds.X + $m.Bounds.W - ($a.X + $a.W)
         Check "clock panel at the right of monitor $k" ($gap -ge 0 -and $gap -le 40 * $m.Scale -and $a.Y -eq $m.Bounds.Y) "$(Show-Rect $a) gap $gap"
       } else {
-        # The search has the window chosen in it beside it, at its right: what is in the middle is the search, 760 wide.
-        $w = if ($what -eq 'search' -and $a.W -gt 800 * $m.Scale) { 776 * $m.Scale } else { $a.W }
-        $off = [Math]::Abs(($a.X + $w / 2) - ($m.Bounds.X + $m.Bounds.W / 2))
+        # The search has the window chosen in it beside it, at its right: what is in the middle is the search, 760 wide,
+        # or 608 where the islands are small.
+        $middle = $m.Bounds.X + $m.Bounds.W / 2
+        $wide = @($a.W); if ($what -eq 'search') { $wide += (776 * $m.Scale), (620 * $m.Scale), 776, 620 }
+        $off = ($wide | ForEach-Object { [Math]::Abs($a.X + $_ / 2 - $middle) } | Measure-Object -Minimum).Minimum
         Check "$what centred at the top of monitor $k" ($off -le 2 * $m.Scale -and $a.Y -eq $m.Bounds.Y) "$(Show-Rect $a), $off px off"
       }
       # In logical pixels it is as large on every monitor that has room for it.
@@ -765,6 +769,26 @@ function Walk-Empty {
   Desk-Ok 'after the empty monitor' -Strips
 }
 
+# One of a program that knows nothing of scales, floating, taken from a monitor to the other and back: it is always as
+# large as its program made it, times the scale of where it is.
+function Walk-Unaware {
+  foreach ($i in 1..12) { if ((Focused).Title -eq 'U1') { break }; Loom $(if ($i -eq 1) { 'focus-first' } else { 'focus-right' }); Start-Sleep -Milliseconds 500 }
+  Loom float; Start-Sleep -Milliseconds 900
+  $screens = @(Screens | Sort-Object { $_.Bounds.X }); $own = Screen-Of (Frame (Handle 'U1')); $f = Frame (Handle 'U1')
+  $wide = $f.W / $own.Scale; $high = $f.H / $own.Scale; "U1 is $([int]$wide)x$([int]$high) at 100 %"
+  foreach ($i in 1..12) {
+    foreach ($to in @($screens | Where-Object Name -ne (Screen-Of (Frame (Handle 'U1'))).Name)) {
+      $how = if ($i % 3) { 'title' } else { 'alt' }
+      Drag 'U1' ($to.Work.X + [int]($to.Work.W / 3)) ($to.Work.Y + [int]($to.Work.H / 3)) -Alt:($how -eq 'alt')
+      $seen = @(); $w = [Diagnostics.Stopwatch]::StartNew()
+      foreach ($at in 0, 30, 60, 120, 250, 500, 1000) { while ($w.ElapsedMilliseconds -lt $at) { Start-Sleep -Milliseconds 5 }; $f = Frame (Handle 'U1'); $seen += "$($f.W)x$($f.H)" }
+      $on = Screen-Of $f; $want = (Row 'U1').Want
+      $ok = $on.Name -eq $to.Name -and [Math]::Abs($f.W - $wide * $on.Scale) -le 12 * $on.Scale -and [Math]::Abs($f.H - $high * $on.Scale) -le 12 * $on.Scale
+      Check "$i U1 by $how to $($to.Name) keeps its size" $ok "on $($on.Name) $($on.Scale), want $(Show-Rect $want), seen $($seen -join ' ')"
+    }
+  }
+}
+
 # ---------------------------------------------------------------- one layout
 function Run-Layout([string]$name) {
   $script:layout = $name; $plan = $Plans[$name]
@@ -778,6 +802,7 @@ function Run-Layout([string]$name) {
   Start-Loom
   Desk-Ok 'start: every window where it should be' -Strips -Ms 6000
   Pictures 'start'
+  if ($Only -match 'unaware') { Walk-Unaware }
   if (-not $Only -or $Only -match 'keys') { Walk-Keys; Calm }
   if (-not $Only -or $Only -match 'drags') { Reset-Desk; Walk-Drags; Calm }
   if (-not $Only -or $Only -match 'islands') { Reset-Desk; Walk-Islands }
