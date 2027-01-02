@@ -1,2 +1,2 @@
-& ./fast-stall.ps1 -Part monitors -Rounds 5
+& ./answers.ps1 
 "script exit: $LASTEXITCODE"
