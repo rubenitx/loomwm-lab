@@ -1,2 +1,2 @@
-& ./frozen.ps1 -Times 2
+& ./screens.ps1 -Layouts twice,quarter,mixed -Only unaware
 "script exit: $LASTEXITCODE"
