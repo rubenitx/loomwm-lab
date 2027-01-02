@@ -1,2 +1,2 @@
-& ./media.ps1 
+& ./together.ps1 desk
 "script exit: $LASTEXITCODE"
