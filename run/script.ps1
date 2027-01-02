@@ -1,2 +1,2 @@
-& ./page.ps1 -Page Strip
+& ./people.ps1 
 "script exit: $LASTEXITCODE"
