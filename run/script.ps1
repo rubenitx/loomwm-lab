@@ -1,2 +1,2 @@
-& ./controls.ps1 about,timer,media,answers,glimpse
+& ./frozen.ps1 -Times 2
 "script exit: $LASTEXITCODE"
