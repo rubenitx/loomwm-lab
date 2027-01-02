@@ -1,2 +1,2 @@
-& ./frozen.ps1 -Times 2
+& ./review-pages.ps1 
 "script exit: $LASTEXITCODE"
