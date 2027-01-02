@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part shortcuts
+& ./controls.ps1 -Part settings
 "script exit: $LASTEXITCODE"
