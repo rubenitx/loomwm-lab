@@ -1,2 +1,2 @@
-& ./frozen.ps1 
+& ./frozen.ps1 -Bare -Times 2
 "script exit: $LASTEXITCODE"
