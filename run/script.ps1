@@ -1,2 +1,2 @@
-& ./together.ps1 sizes
+& ./above.ps1 -Exes loomwm
 "script exit: $LASTEXITCODE"
