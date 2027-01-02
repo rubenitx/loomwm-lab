@@ -1,2 +1,2 @@
-& ./controls.ps1 spaces,yours,strip,programs
+& ./controls.ps1 clock,search,islands
 "script exit: $LASTEXITCODE"
