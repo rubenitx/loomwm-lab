@@ -1,2 +1,2 @@
-& ./controls.ps1 matrix
+& ./repo-e2e.ps1 -Bin . -Out ../out
 "script exit: $LASTEXITCODE"
