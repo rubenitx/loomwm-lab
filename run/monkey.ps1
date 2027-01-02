@@ -3,8 +3,9 @@
 # open and the keyboard is on a window of the desk, the settings file can be read, no modifier is left
 # pressed and nobody has the pointer. Undoing and doing again never lose a window, and the keyboard that
 # followed the mouse is given back. Needs lib.ps1 beside it as certify-lib.ps1.
-param([int]$Seed = 1, [double]$Minutes = 5, [int]$Every = 40)
+param([int]$Seed = 1, [double]$Minutes = 5, [int]$Every = 40, [switch]$Log)
 . ./certify-lib.ps1
+$NoLog = -not $Log
 Add-Type -Namespace Cert -Name X -MemberDefinition '[DllImport("user32.dll")] public static extern bool FlashWindow(System.IntPtr h, bool i); [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h); [DllImport("user32.dll", EntryPoint="SystemParametersInfoW")] public static extern bool Spi(uint what, uint a, ref uint v, uint f);'
 $r = New-Object System.Random $Seed
 function Roll([int]$n) { $r.Next($n) }

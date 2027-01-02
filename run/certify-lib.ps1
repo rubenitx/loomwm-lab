@@ -153,7 +153,9 @@ function Running { @(Get-CimInstance Win32_Process -Filter "Name='loomwm.exe'" |
 function Start-Loom($settings = '[look]') {
   New-Item -ItemType Directory -Force "$env:APPDATA\loomwm" | Out-Null
   if ($null -ne $settings) { Set-Content $Toml $settings }
-  Start-Process "$Bin\loomwm.exe" -ArgumentList '--log' -RedirectStandardError "$Out\err-$([DateTime]::Now.Ticks).txt" -WorkingDirectory $Bin
+  # As people run it, $NoLog: writing its log down may keep the main loop waiting for the disk of the bench.
+  $with = if ($NoLog) { @{} } else { @{ ArgumentList = '--log' } }
+  Start-Process "$Bin\loomwm.exe" @with -RedirectStandardError "$Out\err-$([DateTime]::Now.Ticks).txt" -WorkingDirectory $Bin
   Start-Sleep -Seconds 4
 }
 
