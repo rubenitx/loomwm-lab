@@ -4,7 +4,7 @@
 # pressed and nobody has the pointer. Needs lib.ps1 beside it as certify-lib.ps1.
 param([int]$Seed = 1, [double]$Minutes = 5, [int]$Every = 40)
 . ./certify-lib.ps1
-Add-Type -Namespace Cert -Name X -MemberDefinition '[DllImport("user32.dll")] public static extern bool FlashWindow(System.IntPtr h, bool i);'
+Add-Type -Namespace Cert -Name X -MemberDefinition '[DllImport("user32.dll")] public static extern bool FlashWindow(System.IntPtr h, bool i); [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h);'
 $r = New-Object System.Random $Seed
 function Roll([int]$n) { $r.Next($n) }
 function Pick($a) { $a[$r.Next($a.Count)] }
@@ -119,7 +119,14 @@ function Invariants {
   if ($o -ne 'nothing') { Fail "after two Esc '$o' is open, front=$(Front)"; Loomc quit | Out-Null; Start-Sleep 2; Start-Loom $null; return }
   $f = [Cert]::GetForegroundWindow()
   if ($f -eq $Z) { Start-Sleep 1; $f = [Cert]::GetForegroundWindow() }
-  if ($f -eq $Z -or [Cert]::Class($f) -eq 'loomwm') { Fail "the keyboard is nowhere: $([Cert]::Class($f)) '$(Front)'" }
+  if ($f -eq $Z -or [Cert]::Class($f) -eq 'loomwm') {
+    Fail "the keyboard is nowhere: $([Cert]::Class($f)) '$(Front)'"
+    (State).lines | Where-Object { $_ -match '^(known|open|[* ] w)' } | ForEach-Object { "    $_" }
+    foreach ($t in 1..5) { Start-Sleep 1; $g = [Cert]::GetForegroundWindow(); "    $t s later: $g $([Cert]::Class($g)) '$([Cert]::Title($g))'" }
+    foreach ($h in @([Cert]::FindWindowW('loomwm', 'loomwm search'), [Cert]::FindWindowW('loomwm', 'loomwm overview'))) { "    $([Cert]::Title($h)) visible $([Cert]::IsWindowVisible($h))" }
+    foreach ($p in Get-Process | Where-Object MainWindowHandle -ne 0) { "    $($p.ProcessName) $($p.Id) $($p.MainWindowHandle) '$($p.MainWindowTitle)' responding $($p.Responding)" }
+    Get-Content "$Out\acts.txt" -Tail 46 | ForEach-Object { "      $_" }
+  }
   $pid_ = @(Running)[0].ProcessId
   if ($pid_) {
     $info = [long[]]::new(9); $info[0] = 72
@@ -145,8 +152,19 @@ function Invariants {
     $w = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $w)
     if (-not ($w[0] -lt $screen.Right -and $w[2] -gt $screen.Left -and $w[1] -lt $screen.Bottom -and $w[3] -gt $screen.Top)) { Fail "$($x.Name) is lost: at $($w -join ',') and not on the desk" }
   }
-  $astray = @($s.seats | Where-Object { $_.Shown -and $_.X -lt $screen.Right -and ($_.X + $_.W) -gt 0 -and ([Math]::Abs($_.X - $_.RX) -gt 3 -or [Math]::Abs($_.Y - $_.RY) -gt 3) -and $_.Title -match '^M\d' })
-  if ($astray) { Fail "not where it says: $($astray | ForEach-Object { "$($_.Title) want $($_.X),$($_.Y) real $($_.RX),$($_.RY)" })" }
+  # Panels of Windows are nobody's window.
+  $panels = @($s.seats | Where-Object { $_.Title -in 'Task View', 'Task Switching', 'Start', 'Search', 'Notification Center', 'Quick settings', 'Program Manager', 'System tray overflow window.', 'Windows Input Experience', 'Widgets', 'Snap Assist' })
+  if ($panels) { Fail "a panel of Windows on the desk: $(($panels | ForEach-Object { "$($_.Title) $($_.Kind)" }) -join ', ')" }
+  $far = { $_.Shown -and $_.X -lt $screen.Right -and ($_.X + $_.W) -gt 0 -and ([Math]::Abs($_.X - $_.RX) -gt 3 -or [Math]::Abs($_.Y - $_.RY) -gt 3) -and $_.Title -match '^M\d' }
+  $astray = @($s.seats | Where-Object $far)
+  # A program that is busy takes its time to go where it is told.
+  if ($astray) { Start-Sleep -Milliseconds 1500; $s = State; $astray = @($s.seats | Where-Object $far) }
+  if ($astray) {
+    Fail "not where it says: $($astray | ForEach-Object { "$($_.Title) want $($_.X),$($_.Y) real $($_.RX),$($_.RY)" })"
+    $s.lines | Where-Object { $_ -match '^(known|monitor|open)' } | ForEach-Object { "    $_" }
+    foreach ($x in $astray) { $h = [Cert]::FindWindowW([NullString]::Value, $x.Title); $w = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $w); "    $($x.Title) rect $($w -join ',') zoomed $([Cert.X]::IsZoomed($h))" }
+    foreach ($t in 1..4) { Start-Sleep 1; "    a second later: $(((State).seats | Where-Object Title -in $astray.Title | ForEach-Object { "$($_.Title) $($_.Kind) want $($_.X),$($_.Y) $($_.W)x$($_.H) real $($_.RX),$($_.RY) $($_.RW)x$($_.RH)" }) -join ' ; ')" }
+  }
 }
 
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
@@ -156,10 +174,12 @@ Start-Loom ('[look]' + (Rule-Text))
 $script:names = @(Loomc list | ForEach-Object { ($_ -split ' ')[0] })
 [Cert]::Start()
 $until = [DateTime]::Now.AddMinutes($Minutes)
+$began = [DateTime]::Now
 "seed $Seed, $Minutes minutes"
 while ([DateTime]::Now -lt $until) {
   $what = Act
   $script:done++
+  Add-Content "$Out\acts.txt" ("{0:n1}s {1} {2}" -f ([DateTime]::Now - $began).TotalSeconds, $script:done, $what)
   $acts.Enqueue("$($script:done) $what"); if ($acts.Count -gt 40) { [void]$acts.Dequeue() }
   [Cert]::Doing = $what
   Start-Sleep -Milliseconds (10 + (Roll 90))
