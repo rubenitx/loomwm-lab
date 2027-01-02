@@ -1,2 +1,2 @@
-& ./places.ps1 -Exes new
+& ./controls.ps1 yours
 "script exit: $LASTEXITCODE"
