@@ -1,2 +1,2 @@
-& ./fast-reread.ps1 
+& ./fast-grow.ps1 -Part search
 "script exit: $LASTEXITCODE"
