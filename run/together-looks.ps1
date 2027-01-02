@@ -98,7 +98,7 @@ space = 2
     if (-not (Press "Page\.$p\b")) { "no tab $p"; continue }
     Move-To 3 ($h - 60); Start-Sleep -Milliseconds 900; Shot "$tag-$n-$p"
     # The foot of what scrolls.
-    if ((State).hand -match 'scroll \d+ of ([1-9]\d*)') {
+    if ((State).hand -match 'of ([1-9][0-9.]*)') {
       "$p scrolls $($Matches[1])"; Move-To $cx ([int]($h * 0.6)); foreach ($i in 1..30) { Wheel -120 }; Start-Sleep 1; Shot "$tag-$n-$p-foot"; foreach ($i in 1..30) { Wheel 120 }; Start-Sleep -Milliseconds 700
     }
     $n++
