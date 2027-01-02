@@ -1,7 +1,7 @@
 # Explorer stands still for twenty seconds while a monitor is plugged in and taken away. Windows tells nobody of the
 # change until it gives Explorer up, some five seconds later; from then on loomwm arranges the windows by itself,
 # obeys all along, and everything is right once Explorer is back. Needs the head of room.ps1, which is copied here.
-param([switch]$Bare, [int]$Times = 1)
+param([switch]$Alone, [switch]$Quiet, [int]$Times = 1)
 . ./lib.ps1
 Add-Monitors '1920x1080' -Count 1 | Out-Null
 . ./certify-lib.ps1
@@ -105,9 +105,10 @@ function Freeze([scriptblock]$Do, [string]$What, [int]$Want) {
   [Cert]::Forget(); [Cert]::Doing = $What; [Cert]::Start(); Start-Sleep -Milliseconds 300
   $w = [Diagnostics.Stopwatch]::StartNew(); [void][Cert]::NtSuspendProcess($e)
   & $Do; "  the change took $($w.ElapsedMilliseconds) ms"
-  $knew = 0; while ($w.ElapsedMilliseconds -lt 18000) { Start-Sleep -Milliseconds 250; if ((Obeys) -match '^True' -and -not $knew) { if ((Screens-Known) -eq $Want) { $knew = $w.ElapsedMilliseconds } } }
+  $knew = 0; while ($w.ElapsedMilliseconds -lt 18000) { Start-Sleep -Milliseconds 250; if ($Quiet) { continue }; if ((Obeys) -match '^True' -and -not $knew) { if ((Screens-Known) -eq $Want) { $knew = $w.ElapsedMilliseconds } } }
   "  it knew of it after $knew ms"
-  Check "$($What): it knows of it though Explorer says nothing" ($knew -gt 0)
+  if (-not $Quiet) { Check "$($What): it knows of it though Explorer says nothing" ($knew -gt 0) }
+  if ($Quiet) { while ($w.ElapsedMilliseconds -lt 20000) { Start-Sleep -Milliseconds 50 }; [void][Cert]::NtResumeProcess($e); Start-Sleep -Seconds 6; [Cert]::Stop(); return }
   $o = Obeys; Check "$($What): it obeys" ($o -match '^True') $o
   $a = if ($o -match '^True') { Away (State) } else { 'it does not answer' }; Check "$($What): windows arranged though Explorer says nothing" (@($a).Count -eq 0) ($a -join ' | ')
   while ($w.ElapsedMilliseconds -lt 20000) { Start-Sleep -Milliseconds 50 }
@@ -120,7 +121,17 @@ function Freeze([scriptblock]$Do, [string]$What, [int]$Want) {
 function Shell {
   $p = Get-Process explorer -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) since $($_.StartTime.ToString('HH:mm:ss'))" }
   $r = New-Object int[] 4; $t = [Cert]::FindWindowW('Shell_TrayWnd', [NullString]::Value); [void][Cert]::GetWindowRect($t, $r)
-  "explorer $($p -join ', ') | taskbar $($r -join ',') seen $([Px2]::IsWindowVisible($t)) state $([Px2]::BarState()) | work $(Work)"
+  $answers = [Px2]::Answers($t, 3000)
+  "explorer $($p -join ', ') | taskbar $($r -join ',') seen $([Px2]::IsWindowVisible($t)) answers $answers$(if ($answers) { " state $([Px2]::BarState())" }) | work $(Work)"
+  if (-not $answers) { $script:bad++; Stacks }
+}
+function Stacks {
+  if ($script:told) { return }; $script:told = $true
+  $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+  foreach ($q in @(Get-Process explorer, loomwm -ErrorAction SilentlyContinue)) {
+    & $cdb -pv -p $q.Id -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '.echo ==STACKS; ~*kn 30; qd' 2>&1 | Set-Content "$Out\stack-$($q.Name)-$($q.Id).txt"
+  }
+  "stacks written"
 }
 Add-Type -TypeDefinition @"
 using System; using System.Runtime.InteropServices;
@@ -128,11 +139,13 @@ public static class Px2 {
   [StructLayout(LayoutKind.Sequential)] struct D { public int cb; public IntPtr h; public uint m, e; public int l, t, r, b; public IntPtr p; }
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint m, ref D d);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+  public static bool Answers(IntPtr h, uint ms) { IntPtr r; return SendMessageTimeoutW(h, 0, IntPtr.Zero, IntPtr.Zero, 0, ms, out r) != IntPtr.Zero; }
   public static int BarState() { var d = new D(); d.cb = Marshal.SizeOf(typeof(D)); return (int)SHAppBarMessage(4, ref d); }
 }
 "@
 "at the start: $(Shell)"
-if ($Bare) {
+if ($Alone) {
   foreach ($i in 1..$Times) { foreach ($what in 'unplugging', 'plugging') {
     $e = (Get-Process explorer)[0].Handle; [void][Cert]::NtSuspendProcess($e); if ($what -eq 'plugging') { Plug } else { Unplug }; Start-Sleep -Seconds 20; [void][Cert]::NtResumeProcess($e)
     Start-Sleep -Seconds 6; "bare, 6 s after $($what): $(Shell)"; Start-Sleep -Seconds 10; "bare, 16 s after: $(Shell)"
