@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part glimpse,spaces,light
+& ./controls.ps1 -Part glimpse
 "script exit: $LASTEXITCODE"
