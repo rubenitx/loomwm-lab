@@ -1,2 +1,2 @@
-& ./fast-rest.ps1 
+& ./fast-grow.ps1 -Part commands
 "script exit: $LASTEXITCODE"
