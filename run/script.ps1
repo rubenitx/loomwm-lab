@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part shortcuts,keyboard
+& ./monkey.ps1 -Seed 202
 "script exit: $LASTEXITCODE"
