@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts home2left
+& ./controls.ps1 settings
 "script exit: $LASTEXITCODE"
