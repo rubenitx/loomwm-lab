@@ -33,25 +33,18 @@ Add-Type -Namespace Lab -Name U -MemberDefinition @"
 [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
 [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(System.IntPtr h, System.Text.StringBuilder s, int n);
 "@
-$Commands = @('focus-left','focus-right','focus-up','focus-down','move-left','move-right','move-up','move-down','focus-first','focus-last','workspace-next','workspace-previous','workspace-back','monitor-next','move-to-monitor-next','stack','unstack','width-next','width-previous','wider','narrower','taller','shorter','wide','fullscreen','center','even-out','mosaic','float','pocket','close','overview','search','settings','welcome','pause','reload','quit') + (1..9 | % { "workspace-$_" }) + (1..9 | % { "move-to-workspace-$_" })
-function Loom([string]$Name) {
-  $h = [Lab.U]::FindWindowW('loomwm', 'loomwm control')
-  $i = [array]::IndexOf($Commands, $Name)
-  if ($Name -eq 'dump') { [void][Lab.U]::PostMessageW($h, 0x8003, [IntPtr]::Zero, [IntPtr]::Zero) }
-  elseif ($h -eq [IntPtr]::Zero -or $i -lt 0) { "cannot send $Name (window $h index $i)" }
-  else { [void][Lab.U]::PostMessageW($h, 0x8002, [IntPtr]$i, [IntPtr]::Zero) }
-}
+# The commands go through loomc, which knows every one there is.
+function Loom([string]$Name) { & ./loomc.exe $Name 2>&1 }
 function Front { $s = New-Object System.Text.StringBuilder 200; [void][Lab.U]::GetWindowTextW([Lab.U]::GetForegroundWindow(), $s, 200); "front: $s" }
 # Adds virtual monitors: Add-Monitors '1920x1080','2560x1440'
-function Add-Monitors([string[]]$Sizes, [int]$Count = 0) {
-  if (-not $Count) { $Count = $Sizes.Count }
+function Add-Monitors([string[]]$Sizes) {
   $ProgressPreference = 'SilentlyContinue'
   $t = Join-Path $env:TEMP 'vdd'; New-Item -ItemType Directory -Force $t, C:\VirtualDisplayDriver | Out-Null
   Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip' -OutFile "$t\v.zip"
   Invoke-WebRequest 'https://github.com/nefarius/nefcon/releases/download/v1.21.1/nefcon_v1.21.1.zip' -OutFile "$t\n.zip"
   Expand-Archive "$t\v.zip" "$t\v" -Force; Expand-Archive "$t\n.zip" "$t\n" -Force
   $res = ($Sizes | ForEach-Object { $w, $h = $_ -split 'x'; "<resolution><width>$w</width><height>$h</height><refresh_rate>60</refresh_rate></resolution>" }) -join ''
-  $xml = "<?xml version='1.0' encoding='utf-8'?><vdd_settings><monitors><count>$Count</count></monitors><gpu><friendlyname>default</friendlyname></gpu><global><g_refresh_rate>60</g_refresh_rate></global><resolutions>$res</resolutions></vdd_settings>"
+  $xml = "<?xml version='1.0' encoding='utf-8'?><vdd_settings><monitors><count>$($Sizes.Count)</count></monitors><gpu><friendlyname>default</friendlyname></gpu><global><g_refresh_rate>60</g_refresh_rate></global><resolutions>$res</resolutions></vdd_settings>"
   Set-Content C:\VirtualDisplayDriver\vdd_settings.xml $xml
   $inf = Get-ChildItem "$t\v" -Recurse -Filter *.inf | Select-Object -First 1
   $cat = Get-ChildItem "$t\v" -Recurse -Filter *.cat | Select-Object -First 1
