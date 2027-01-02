@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part settings
+& ./carry.ps1 
 "script exit: $LASTEXITCODE"
