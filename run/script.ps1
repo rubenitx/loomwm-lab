@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part shortcuts -From 31
+& ./monkey.ps1 -Seed 1
 "script exit: $LASTEXITCODE"
