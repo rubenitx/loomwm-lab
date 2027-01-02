@@ -60,6 +60,9 @@ $dev = $second.DeviceName
 function Plug { [Room]::Set($dev, 1920, 0, 1920, 1080) }
 function Unplug { [Room]::Set($dev, 0, 0, 0, 0) }
 Plug; Start-Sleep -Seconds 3
+# The process is kept: without it its handle is closed under us, and Explorer would stay asleep for ever.
+function Hold-Explorer { $script:explorer = (Get-Process explorer)[0]; $script:explorer.Handle }
+function Wake($h) { $r = [Cert]::NtResumeProcess($h); if ($r -ne 0) { "  EXPLORER NOT WOKEN: $r" } }
 function Work { [Room]::Monitors() -join ' | ' }
 $bare = Work
 "work without loomwm: $bare"
@@ -99,8 +102,8 @@ Measure-It 'shown again' { Size '1.0' }
 Measure-It '30 steps of the size' { foreach ($i in 1..30) { Size ([string](1.0 + $i * 0.02)); Start-Sleep -Milliseconds 150 } }
 Size '1.0'; Start-Sleep -Seconds 3
 Measure-It 'Explorer stands still 1.5 s, then a size' {
-  $e = (Get-Process explorer)[0].Handle; [void][Cert]::NtSuspendProcess($e)
-  Size '1.4'; Start-Sleep -Milliseconds 1500; [void][Cert]::NtResumeProcess($e)
+  $e = Hold-Explorer; [void][Cert]::NtSuspendProcess($e)
+  Size '1.4'; Start-Sleep -Milliseconds 1500; (Wake $e)
 }
 Size '1.0'; Start-Sleep -Seconds 3
 Measure-It 'Explorer ended' { Stop-Process -Name explorer -Force; Start-Sleep 4; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer } } 10000
@@ -111,8 +114,8 @@ Quit-Loom; $bare = Work
 Start-Loom '[look]'; Quit-Loom; Left 'a plain quit'
 Start-Loom '[look]'; Size '1.5'; Start-Sleep -Milliseconds 120; Quit-Loom; Left 'a size a moment before'
 Start-Loom '[look]'
-$e = (Get-Process explorer)[0].Handle; [void][Cert]::NtSuspendProcess($e)
-Size '1.5'; Start-Sleep -Milliseconds 300; Loomc quit | Out-Null; Start-Sleep -Milliseconds 800; [void][Cert]::NtResumeProcess($e); Start-Sleep -Seconds 4
+$e = Hold-Explorer; [void][Cert]::NtSuspendProcess($e)
+Size '1.5'; Start-Sleep -Milliseconds 300; Loomc quit | Out-Null; Start-Sleep -Milliseconds 800; (Wake $e); Start-Sleep -Seconds 4
 Left 'a quit while Explorer stands still'
 Start-Loom '[look]'; Size '1.5'; Start-Sleep -Milliseconds 120; (Running) | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Start-Sleep -Seconds 4; Left 'ended by force'
 Start-Loom '[look]'; Unplug; Start-Sleep -Milliseconds 700; Quit-Loom; Plug; Start-Sleep -Seconds 4; Left 'a monitor unplugged a moment before'

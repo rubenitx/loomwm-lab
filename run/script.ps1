@@ -1,2 +1,2 @@
-& ./deaf.ps1 -Exes loomwm -Rounds 150
+& ./room.ps1 
 "script exit: $LASTEXITCODE"
