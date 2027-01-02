@@ -1,2 +1,2 @@
-& ./dim.ps1 
+& ./alive3.ps1 
 "script exit: $LASTEXITCODE"
