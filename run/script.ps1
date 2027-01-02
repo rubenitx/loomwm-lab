@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part welcome,clock,search,islands
+& ./controls.ps1 -Part shortcuts,keyboard
 "script exit: $LASTEXITCODE"
