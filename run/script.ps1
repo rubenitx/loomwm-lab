@@ -24,7 +24,7 @@ $stopX = 1815; $stopY = 213
 # there and the place it is carried to, and New workspace and the terminal in the overview (see pre.png and
 # island.png if they ever miss).
 $one = 850; $two = 965; $term = 1083; $back = 893
-$from = 760, 365; $to = 960, 1010
+$from = 1110, 365; $to = 960, 1010
 Mark 'walk'; foreach ($i in 1..2) { Loom focus-right; Start-Sleep -Milliseconds 1000 }
 Mark 'hold'; [K.B]::keybd_event(0x12, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1600; [K.B]::keybd_event(0x12, 0, 2, [IntPtr]::Zero); Start-Sleep -Milliseconds 600
 Mark 'overview'; Loom overview; Start-Sleep -Milliseconds 1400
@@ -40,7 +40,7 @@ Mark 'sum'; Type-Slowly '2', '0', '{%}', ' ', 'o', 'f', ' ', '3', '5', '0' 100; 
 Mark 'timer'; Send '{BS 10}' 200; Type-Slowly 't', 'i', 'm', 'e', 'r', ' ', '5', ' ', 't', 'e', 'a' 80; Start-Sleep -Milliseconds 700; Send '{ENTER}' 1400
 Mark 'card'; Loom clock; Start-Sleep -Milliseconds 1200; Save-Shot card.png; Glide 1500 1078 $stopX $stopY 16; Start-Sleep -Milliseconds 200; Press; Release; Start-Sleep -Milliseconds 500; Send '{ESC}' 300; Move-To 1500 1078; Start-Sleep -Milliseconds 300
 Mark 'dim'; Loom dim; Start-Sleep -Milliseconds 1600; Loom dim; Start-Sleep -Milliseconds 700
-Mark 'tabs'; Loom tabs; Start-Sleep -Milliseconds 1300; Mark 'turn'; Loom focus-up; Start-Sleep -Milliseconds 1200; Loom focus-down; Start-Sleep -Milliseconds 1200; Loom tabs; Start-Sleep -Milliseconds 900
+Mark 'tabs'; Loom tabs; Start-Sleep -Milliseconds 1300; Mark 'turn'; Loom focus-up; Start-Sleep -Milliseconds 1200; Loom focus-down; Start-Sleep -Milliseconds 1200; Loom undo; Start-Sleep -Milliseconds 900
 Mark 'move'; Loom move-left; Start-Sleep -Milliseconds 1100; Mark 'undo'; Loom undo; Start-Sleep -Milliseconds 1200
 Mark 'settings'; Loom settings; Start-Sleep -Milliseconds 1300; Send '{RIGHT}' 1300; Loom settings; Start-Sleep -Milliseconds 900
 # Everything is where it began: only the hand goes back to the first, so that the end joins the beginning.
