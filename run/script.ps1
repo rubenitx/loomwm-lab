@@ -1,2 +1,2 @@
-& ./e2e-run.ps1 -Bin . -Out ../out
+& ./screens.ps1 
 "script exit: $LASTEXITCODE"
