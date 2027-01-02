@@ -1,2 +1,2 @@
-& ./browsers.ps1 
+& ./review-pages.ps1 
 "script exit: $LASTEXITCODE"
