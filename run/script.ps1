@@ -1,2 +1,2 @@
-& ./small.ps1 
+& ./logo.ps1 
 "script exit: $LASTEXITCODE"
