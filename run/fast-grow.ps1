@@ -21,6 +21,7 @@ function Esc { Tap 0x1B 5; Sync }
 function Dot($x, $y) { [void][Cert]::SetCursorPos($x, $y); [Cert]::mouse_event(1, 0, 0, 0, $Z); Start-Sleep -Milliseconds 5; [Cert]::mouse_event(2, 0, 0, 0, $Z); [Cert]::mouse_event(4, 0, 0, 0, $Z); Start-Sleep -Milliseconds 5; Sync }
 function Type-Keys([string]$t) { [System.Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 20; Sync }
 $forms = Forms ((1..12 | ForEach-Object { "W$_" }) -join ',')
+New-Item -ItemType Directory -Force (Split-Path $Toml) | Out-Null
 Set-Content $Toml '[look]'
 
 if ($Part -eq 'commands') {

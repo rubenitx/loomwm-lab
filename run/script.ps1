@@ -1,2 +1,2 @@
-& ./fast-grow.ps1 -Part commands
+& ./fast-grow.ps1 -Part pages
 "script exit: $LASTEXITCODE"
