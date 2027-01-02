@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 2
+& ./carry.ps1 
 "script exit: $LASTEXITCODE"
