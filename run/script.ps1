@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 3
+& ./controls.ps1 -Part keyboard,clock,search
 "script exit: $LASTEXITCODE"

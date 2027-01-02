@@ -9,6 +9,7 @@ $script:bad = 0; $script:good = 0
 function Check([string]$What, [bool]$Ok, $Seen = '') { [Cert]::Doing = "after $What"; if ($Ok) { $script:good++ } else {
     $script:bad++; "FAIL  $What   [$("$Seen" -replace '(?s)^(.{400}).+', '$1...')]"
     # What was there when it failed, to tell a fault of ours from one of the script.
+    if ($script:note) { "      $($script:note)"; $script:note = '' }
     if ($script:bad -le 25) { Shot "fail-$($script:bad)"; "      open=$(Open-Now) $((State).hand) | file: $((File-Now) -replace "`r?`n", ' ')" }
   }
 }
@@ -46,13 +47,13 @@ function By-Keys([string]$Tap, [int]$Press = 0x0D) {
   $n = @($s.tab).Count
   $at = if ($s.hand -match '^hand Option\.Some \{ \w+: (\d+) \}') { [int]$Matches[1] } else { -1 }
   if ($at -lt 0) { Tap 0x09 12; $at = 0 }
-  # Past the end, as after what it was on went away, Tab counts from the last one.
-  $at = [Math]::Min($at, $n - 1)
+  # Past the end, as after what it was on went away, Tab starts again from the first.
+  if ($at -ge $n) { Tap 0x09 12; $at = 0; Start-Sleep -Milliseconds 100 }
   $ahead = ($t.I - $at + $n) % $n
   if ($ahead -le $n / 2) { foreach ($i in 1..$ahead) { if ($ahead) { Tap 0x09 12 } } } else { Down 0x10; foreach ($i in 1..($n - $ahead)) { Tap 0x09 12 }; Up 0x10 }
   Start-Sleep -Milliseconds 300
   $now = (State).hand
-  if ($now -notmatch "^hand Option\.Some \{ \w+: $($t.I) \}") { "  (Tab did not get to $($t.I): $now)" | Out-Host; return $false }
+  if ($now -notmatch "^hand Option\.Some \{ \w+: $($t.I) \}") { $script:note = "Tab did not get to $($t.I) from $at of $n`: $now"; return $false }
   Tap $Press; Start-Sleep -Milliseconds 700; $true
 }
 function Act([string]$How, [string]$Tap) { if ($How -eq 'mouse') { By-Mouse $Tap } else { By-Keys $Tap } }
@@ -130,11 +131,11 @@ if ($Part -contains 'settings') {
     # A list scrolled to its end has rows out of sight behind the tabs: a click on a tab is for the tab.
     if ($how -eq 'mouse') {
       foreach ($page in 'Keyboard', 'Shortcuts', 'Island', 'Spaces') {
-        foreach ($to in 'Strip', 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About') {
-          if ($to -eq $page) { continue }
+        foreach ($tab in 'Strip', 'Spaces', 'Island', 'Light', 'Shortcuts', 'Keyboard', 'Programs', 'General', 'About') {
+          if ($tab -eq $page) { continue }
           Page-Now $page; Move-To 960 500; foreach ($i in 1..25) { Wheel -120 }; Start-Sleep -Milliseconds 600
-          $did = By-Mouse "Tap.Show { 0: Page.$to }"; $h = (State).hand
-          Check "from the end of $page the tab $to is the tab" ($did -and (Open-Now) -eq "settings Page.$to" -and $h -notmatch 'recording Option\.Some|picking [1-9]') "$(Open-Now) $h"
+          $did = By-Mouse "Tap.Show { 0: Page.$tab }"; $h = (State).hand
+          Check "from the end of $page the tab $tab is the tab" ($did -and (Open-Now) -eq "settings Page.$tab" -and $h -notmatch 'recording Option\.Some|picking [1-9]') "$(Open-Now) $h"
         }
       }
     }
@@ -501,7 +502,7 @@ function Tap-Like([string]$re) {
 # Presses what fits `re`, by `How`: mouse or keys.
 function Like([string]$How, [string]$re) {
   $t = Tap-Like $re
-  if (-not $t) { "  (nothing like $re; open=$(Open-Now))" | Out-Host; return $false }
+  if (-not $t) { $script:note = "nothing like $re"; return $false }
   Act $How $t
 }
 function Type-In([string]$t) { [System.Windows.Forms.SendKeys]::SendWait(($t -replace '([+^%~(){}\[\]])', '{$1}')); Start-Sleep -Milliseconds 900 }
@@ -555,7 +556,8 @@ if ($Part -contains 'spaces') {
     if ($put) { $did = Act $how $put; Check "a program opens there by $how" ($did -and (Becomes { (File-Now) -match "space = $n" } 'rule')) ((File-Now) -replace "`r?`n", ' | ') }
     $did = Like $how 'Yours\.Take'
     Check "and no more by $how" ($did -and (Becomes { (File-Now) -notmatch "space = $n" } 'taken')) ((File-Now) -replace "`r?`n", ' | ')
-    [void](Like $how 'Yours\.Plus'); $did = Like $how 'Yours\.Plus'
+    $a = Like $how 'Yours\.Plus'; $h = (State).hand; $did = Like $how 'Yours\.Plus'
+    if (-not $a -or (Tap-Like 'Yours\.Put ')) { $script:note = "first=$a $h then=$did $($script:note)" }
     Check "plus again closes the choice by $how" ($did -and -not (Tap-Like 'Yours\.Put ')) ''
     Shot "spaces-$how"
     # Open them: a program that is not open, and wants this workspace.
@@ -569,6 +571,39 @@ if ($Part -contains 'spaces') {
     Ensure-Nothing; Loom workspace-1 700
   }
   Loom workspace-2 900; Shot 'spaces-island'; Loom workspace-1 700
+  # Which monitor a workspace is on is only asked when there is more than one.
+  Ensure-Nothing
+  function Add-Monitors([string[]]$Sizes, [int]$Count = 0) {
+    if (-not $Count) { $Count = $Sizes.Count }
+    $ProgressPreference = 'SilentlyContinue'
+    $t = Join-Path $env:TEMP 'vdd'; New-Item -ItemType Directory -Force $t, C:\VirtualDisplayDriver | Out-Null
+    Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip' -OutFile "$t\v.zip"
+    Invoke-WebRequest 'https://github.com/nefarius/nefcon/releases/download/v1.21.1/nefcon_v1.21.1.zip' -OutFile "$t\n.zip"
+    Expand-Archive "$t\v.zip" "$t\v" -Force; Expand-Archive "$t\n.zip" "$t\n" -Force
+    $res = ($Sizes | ForEach-Object { $w, $h = $_ -split 'x'; "<resolution><width>$w</width><height>$h</height><refresh_rate>60</refresh_rate></resolution>" }) -join ''
+    $xml = "<?xml version='1.0' encoding='utf-8'?><vdd_settings><monitors><count>$Count</count></monitors><gpu><friendlyname>default</friendlyname></gpu><global><g_refresh_rate>60</g_refresh_rate></global><resolutions>$res</resolutions></vdd_settings>"
+    Set-Content C:\VirtualDisplayDriver\vdd_settings.xml $xml
+    $inf = Get-ChildItem "$t\v" -Recurse -Filter *.inf | Select-Object -First 1
+    $cat = Get-ChildItem "$t\v" -Recurse -Filter *.cat | Select-Object -First 1
+    $sig = Get-AuthenticodeSignature $cat.FullName
+    if ($sig.SignerCertificate) { $c = "$t\v.cer"; [IO.File]::WriteAllBytes($c, $sig.SignerCertificate.RawData); certutil -addstore -f TrustedPublisher $c | Out-Null; certutil -addstore -f Root $c | Out-Null }
+    $nef = Get-ChildItem "$t\n" -Recurse -Filter nefconw.exe | Where-Object FullName -match 'x64' | Select-Object -First 1
+    if (-not $nef) { $nef = Get-ChildItem "$t\n" -Recurse -Filter nefconc.exe | Where-Object FullName -match 'x64' | Select-Object -First 1 }
+    & $nef.FullName --create-device-node --class-name Display --class-guid '4D36E968-E325-11CE-BFC1-08002BE10318' --hardware-id 'Root\MttVDD' 2>&1 | Out-Host
+    & $nef.FullName --install-driver --inf-path $inf.FullName 2>&1 | Out-Host
+    Start-Sleep -Seconds 4
+    DisplaySwitch.exe /extend; Start-Sleep -Seconds 3
+  }
+  Add-Monitors '1920x1080','1920x1080'; Start-Sleep -Seconds 5
+  Fresh
+  foreach ($how in 'mouse', 'keys') {
+    Go-Page 'Spaces'; [void](Like $how 'Yours\.Choose \{ 0: 4 \}')
+    $did = Like $how 'Yours\.Here \{ 0: true'
+    Check "always on this monitor by $how" ($did -and (Becomes { (File-Now) -match '(?s)number = 4.{0,80}monitor = .+\S' } 'monitor')) ((File-Now) -replace "`r?`n", ' | ')
+    $did = Like $how 'Yours\.Here \{ 0: false'
+    Check "on any again by $how" ($did -and (Becomes { (File-Now) -notmatch 'monitor = .\\' } 'any')) ((File-Now) -replace "`r?`n", ' | ')
+    Shot "spaces-monitor-$how"; Ensure-Nothing
+  }
   "spaces: $($script:good) ok, $($script:bad) failed so far"
 }
 
