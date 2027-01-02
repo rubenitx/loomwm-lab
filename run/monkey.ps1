@@ -1,10 +1,11 @@
 # Thousands of random acts, everything at once, with a seed to do them again. Invariants are looked at all
 # along: it is alive, there is one of it, no window of the test is lost, after two Esc nothing of ours is
 # open and the keyboard is on a window of the desk, the settings file can be read, no modifier is left
-# pressed and nobody has the pointer. Needs lib.ps1 beside it as certify-lib.ps1.
+# pressed and nobody has the pointer. Undoing and doing again never lose a window, and the keyboard that
+# followed the mouse is given back. Needs lib.ps1 beside it as certify-lib.ps1.
 param([int]$Seed = 1, [double]$Minutes = 5, [int]$Every = 40)
 . ./certify-lib.ps1
-Add-Type -Namespace Cert -Name X -MemberDefinition '[DllImport("user32.dll")] public static extern bool FlashWindow(System.IntPtr h, bool i); [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h);'
+Add-Type -Namespace Cert -Name X -MemberDefinition '[DllImport("user32.dll")] public static extern bool FlashWindow(System.IntPtr h, bool i); [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h); [DllImport("user32.dll", EntryPoint="SystemParametersInfoW")] public static extern bool Spi(uint what, uint a, ref uint v, uint f);'
 $r = New-Object System.Random $Seed
 function Roll([int]$n) { $r.Next($n) }
 function Pick($a) { $a[$r.Next($a.Count)] }
@@ -39,24 +40,68 @@ function New-Program {
   [void]$procs.Add([pscustomobject]@{ P = $p; Name = $name; Flag = $flag })
 }
 function Rule-Text { "`n[[rule]]`napp = `"WindowsTerminal.exe`"`nignore = true`n" }
+function Tracking { [uint32]$v = 0; [void][Cert.X]::Spi(0x1000, 0, [ref]$v, 0); $v }
 function Random-Settings {
   if ((Roll 12) -eq 0) { return Pick @('[look', "gap = = 3", "[layout]`ngap = `"wide`"", '') }
-  "[look]`nmotion = $(Pick @('0.0','0.7','1.0','1.6'))`nfocus = `"$(Pick @('thread','aura','off'))`"`nappearance = `"$(Pick @('auto','dark','light'))`"`n[layout]`ngap = $(Roll 41)`nsolo = $(Pick @('true','false'))`ncentering = `"$(Pick @('never','overflow','always'))`"`n[island]`ntitle = $(Pick @('true','false'))`n[taskbar]`nstyle = `"$(Pick @('default','default','hidden'))`"`n[input]`nnatural_scroll = $(Pick @('true','false'))`n$(Pick @('', 'remap = { capslock = "ctrl" }', 'double_tap = { ctrl = "search" }'))`n" + (Rule-Text)
+  $taps = Pick @('', 'remap = { capslock = "ctrl" }', 'double_tap = { ctrl = "search" }', 'double_tap = { alt = "overview", shift = "workspace-back" }', 'double_tap = { shift = "settings" }')
+  $corner = Pick @('"none"', '"none"', '"overview"', '"search"', '"settings"')
+  "[look]`nmotion = $(Pick @('0.0','0.7','1.0','1.6'))`nfocus = `"$(Pick @('thread','aura','off'))`"`nappearance = `"$(Pick @('auto','dark','light'))`"`nlight = `"$(Pick @('app','app','wallpaper','#8bb2ff'))`"`nmaterial = `"$(Pick @('solid','glass'))`"`ndim = $(Pick @(0,0,40,70))`n" +
+  "[layout]`ngap = $(Roll 41)`nedge = $(Roll 81)`nsolo = $(Pick @('true','false'))`ncentering = `"$(Pick @('never','overflow','always'))`"`nwidths = $(Pick @('[0.3333, 0.5, 0.6667]', '[0.25, 0.75]', '[1.0]', '[0.5, 1.0]'))`n" +
+  "[island]`npeek = $(Pick @('true','true','false'))`ntitle = $(Pick @('true','false'))`nhide = $(Pick @('false','false','true'))`nsize = $(Pick @('0.8','0.85','1.0','1.2','1.6'))`nseconds = $(Pick @('true','false'))`nprocessor = $(Pick @('true','false'))`nmedia = $(Pick @('true','false'))`n" +
+  "[mouse]`nfocus = $(Pick @('false','true'))`nfollow = $(Pick @('false','true'))`ncorner = $corner`n" +
+  "[taskbar]`nstyle = `"$(Pick @('default','default','hidden'))`"`n[input]`nnatural_scroll = $(Pick @('true','false'))`n$taps`n" + (Rule-Text)
 }
 $commands = @(Loomc list | Out-Null)
 $chords = @(
   @(@(0x12), 0x25), @(@(0x12), 0x27), @(@(0x12), 0x26), @(@(0x12), 0x28), @(@(0x12, 0x10), 0x25), @(@(0x12, 0x10), 0x27), @(@(0x12, 0x10), 0x28), @(@(0x12), 0x24), @(@(0x12), 0x23),
   @(@(0x12), 0x22), @(@(0x12), 0x21), @(@(0x12), 0xBE), @(@(0x12), 0xBC), @(@(0x12), 0xBB), @(@(0x12, 0x10), 0x46), @(@(0x12, 0x10), 0x0D), @(@(0x12, 0x10), 0xBC), @(@(0x12, 0x10), 0x43),
   @(@(0x12, 0x10), 0x42), @(@(0x12, 0x10), 0x4D), @(@(0x12, 0x10), 0x20), @(@(0x12, 0x10), 0x53), @(@(0x12, 0x10), 0x4F), @(@(0x12), 0x20), @(@(0x12), 0x20), @(@(0x12), 0x31), @(@(0x12), 0x32), @(@(0x12), 0x33),
-  @(@(0x12, 0x10), 0x31), @(@(0x12, 0x10), 0x32), @(@(0x12), 0xBF), @(@(0x12, 0x10), 0xBF), @(@(0x12, 0x10), 0x52), @(@(0x12), 0xC0), @(@(0x12), 0xDC))
+  @(@(0x12, 0x10), 0x31), @(@(0x12, 0x10), 0x32), @(@(0x12), 0xBF), @(@(0x12, 0x10), 0xBF), @(@(0x12, 0x10), 0x52), @(@(0x12), 0xC0), @(@(0x12), 0xDC),
+  @(@(0x12, 0x10), 0x5A), @(@(0x12, 0x10), 0x59), @(@(0x12, 0x10), 0x41), @(@(0x12, 0x10), 0x44), @(@(0x12, 0x10), 0x54), @(@(0x12, 0x10), 0x54))
 $keys = @(0x1B, 0x1B, 0x1B, 0x0D, 0x09, 0x20, 0x25, 0x26, 0x27, 0x28, 0x08, 0x2E, 0x41, 0x42, 0x4D, 0x31, 0x70, 0x74, 0x10, 0x11, 0x12, 0x14, 0x21, 0x22)
 function Where-To {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   # The islands and what opens from them more often than chance would.
   switch (Roll 5) { 0 { @((Roll $b.Width), (8 + (Roll 36))) } 1 { @((420 + (Roll 1080)), (20 + (Roll 700))) } 2 { @((1750 + (Roll 160)), (20 + (Roll 500))) } default { @((Roll $b.Width), (Roll $b.Height)) } }
 }
+# What the search answers by itself: sums, units, timers, an address. No action of the computer: one of
+# those would take the machine away.
+$typed = @('2+3*4', '20% de 350', '5 km en millas', '72 f', '1/0', 'timer 1', '10 s', '5 s tea', '1 h 30', 'github.com', 'C:\Windows', 'M2', 'undo', 'deshacer', 'follow', 'dim', 'about', 'workspace 3', 'mosaic')
+# Undoing and doing again move windows and never lose one.
+function Back-And-Forth {
+  $names = { @((State).seats | Where-Object Title -match '^M\d' | ForEach-Object { ($_.Title -split ' ')[0] } | Sort-Object) }
+  $before = & $names
+  $did = foreach ($i in 1..(1 + (Roll 6))) { $c = Pick @('undo', 'undo', 'redo'); Loomc $c | Out-Null; Start-Sleep -Milliseconds (Roll 250); $c }
+  Start-Sleep -Milliseconds 400
+  $after = & $names
+  # A program that has just ended leaves by itself; one that is still there must be on the desk.
+  $lost = @($before | Where-Object { $after -notcontains $_ -and [Cert]::FindWindowW([NullString]::Value, $_) -ne $Z -and (Get-Process -Id (($procs | Where-Object Name -eq $_).P.Id) -ErrorAction SilentlyContinue) })
+  if ($lost -and -not $hung.Count) { Fail "$($did -join ' ') lost $($lost -join ', ') (had $($before -join ' '), has $($after -join ' '))" }
+  "$($did -join ' ')"
+}
+# The pointer on a number or an icon of the island, long enough for the glimpse or passing by; and an icon
+# carried along it, to another place, another workspace, or far away.
+function On-Island {
+  $at = @((State).press | Where-Object { $_.Tap -match '^Tap\.(Window|Space)' -and $_.Y -lt 60 })
+  if (-not $at) { return 'nothing on the island' }
+  $p = Pick $at
+  if ((Roll 2) -eq 0 -or $p.Tap -notmatch 'Window') { Move-To $p.X $p.Y; Start-Sleep -Milliseconds (Pick @(60, 250, 450, 800)); if ((Roll 3) -eq 0) { $q = Pick $at; Move-To $q.X $q.Y; Start-Sleep -Milliseconds (Roll 500) }; return "hover $($p.Tap) at $($p.X)" }
+  $x = 620 + (Roll 680); $y = Pick @(12, 26, 40, 40, 70, 300)
+  Move-To $p.X $p.Y; Button 2
+  foreach ($i in 1..6) { Move-To ([int]($p.X + ($x - $p.X) * $i / 6)) ([int]($p.Y + ($y - $p.Y) * $i / 6)) }
+  Start-Sleep -Milliseconds (Roll 500)
+  $how = Roll 12
+  if ($how -eq 0) { Tap 0x1B 8 } elseif ($how -eq 1) { Loomc (Pick @('workspace-2', 'tabs', 'close-nothing', 'overview', 'undo', 'pause')) | Out-Null; Start-Sleep -Milliseconds 300 }
+  Button 4
+  "carry $($p.Tap) $($p.X) -> $x,$y$(if ($how -lt 2) { " meanwhile $how" })"
+}
 function Act {
-  $k = Roll 100
+  $k = Roll 132
+  if ($k -ge 112 -and $k -lt 126) { return On-Island }
+  if ($k -ge 126) { Loomc tabs | Out-Null; return 'loomc tabs' }
+  if ($k -ge 100 -and $k -lt 106) { $t = Pick $typed; if ((Open-Now) -ne 'search') { Loomc search | Out-Null; Start-Sleep -Milliseconds 350 }; if ((Open-Now) -eq 'search') { [System.Windows.Forms.SendKeys]::SendWait(($t -replace '([+^%~(){}\[\]])', '{$1}')); if ($t -notmatch 'github|Windows' -and (Roll 2)) { Start-Sleep -Milliseconds 150; Tap 0x0D 8 } }; return "search $t" }
+  if ($k -ge 106 -and $k -lt 109) { return Back-And-Forth }
+  if ($k -ge 109) { $c = Pick @('follow', 'dim', 'undo', 'redo', 'float'); Loomc $c | Out-Null; return "loomc $c" }
   if ($k -lt 22) { $c = Pick $script:names; if ($c -eq 'quit' -or ($c -eq 'close' -and (Front) -notmatch '^(M|Dialog)')) { $c = 'search' }; Loomc $c | Out-Null; return "loomc $c" }
   if ($k -lt 40) { $c = Pick $chords; Chord $c[0] $c[1]; return "chord $($c[0] -join '+')+$($c[1])" }
   if ($k -lt 52) { $v = Pick $keys; if ($v -eq 0x2E -and (Front) -eq 'loomwm overview') { $v = 0x27 }; Tap $v 8; return "key $v" }
@@ -141,6 +186,7 @@ function Invariants {
   [Cert]::Doing = 'checking: the file back to usual'
   # Every window of the test is on the desk, minimised or on a screen.
   Set-Content $Toml ('[look]' + (Rule-Text)); Start-Sleep -Milliseconds 1200
+  if ((Tracking) -ne 0) { Fail 'the keyboard still follows the mouse' }
   $s = State
   foreach ($x in @($procs)) {
     $x.P.Refresh(); if ($x.P.HasExited) { $procs.Remove($x); continue }
@@ -155,7 +201,10 @@ function Invariants {
   # Panels of Windows are nobody's window.
   $panels = @($s.seats | Where-Object { $_.Title -in 'Task View', 'Task Switching', 'Start', 'Search', 'Notification Center', 'Quick settings', 'Program Manager', 'System tray overflow window.', 'Windows Input Experience', 'Widgets', 'Snap Assist' })
   if ($panels) { Fail "a panel of Windows on the desk: $(($panels | ForEach-Object { "$($_.Title) $($_.Kind)" }) -join ', ')" }
-  $astray = @($s.seats | Where-Object { $_.Shown -and $_.X -lt $screen.Right -and ($_.X + $_.W) -gt 0 -and ([Math]::Abs($_.X - $_.RX) -gt 3 -or [Math]::Abs($_.Y - $_.RY) -gt 3) -and $_.Title -match '^M\d' })
+  $far = { $_.Shown -and $_.X -lt $screen.Right -and ($_.X + $_.W) -gt 0 -and ([Math]::Abs($_.X - $_.RX) -gt 3 -or [Math]::Abs($_.Y - $_.RY) -gt 3) -and $_.Title -match '^M\d' }
+  $astray = @($s.seats | Where-Object $far)
+  # A program that is busy takes its time to go where it is told.
+  if ($astray) { Start-Sleep -Milliseconds 1500; $s = State; $astray = @($s.seats | Where-Object $far) }
   if ($astray) {
     Fail "not where it says: $($astray | ForEach-Object { "$($_.Title) want $($_.X),$($_.Y) real $($_.RX),$($_.RY)" })"
     $s.lines | Where-Object { $_ -match '^(known|monitor|open)' } | ForEach-Object { "    $_" }
@@ -167,6 +216,8 @@ function Invariants {
 Set-DisplayResolution -Width 1920 -Height 1080 -Force 2>&1 | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
 foreach ($i in 1..3) { New-Program }; Start-Sleep 3
+# A lock by chance would end the run.
+New-Item -Force 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' | Out-Null; Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' DisableLockWorkstation 1
 Start-Loom ('[look]' + (Rule-Text))
 $script:names = @(Loomc list | ForEach-Object { ($_ -split ' ')[0] })
 [Cert]::Start()
@@ -190,6 +241,7 @@ Invariants
 [Cert]::Worst(30)
 [Cert]::Stop()
 Loom quit 2000
+if ((Tracking) -ne 0) { "FAIL: after quitting the keyboard still follows the mouse" }
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 foreach ($x in $procs) { $h = [Cert]::FindWindowW([NullString]::Value, $x.Name); if ($h -ne $Z -and -not [Cert]::IsIconic($h)) { $w = [int[]]::new(4); [void][Cert]::GetWindowRect($h, $w); if (-not ($w[0] -lt $b.Right -and $w[2] -gt 0 -and $w[1] -lt $b.Bottom -and $w[3] -gt 0)) { "FAIL: after quitting $($x.Name) is out of sight at $($w -join ',')" } } }
 Get-Content "$env:LOCALAPPDATA\loomwm\log*.txt", "$Out\err-*.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'SLOW|trap|panic|dropped|could not|cannot|exit code' } | Select-Object -Last 60
