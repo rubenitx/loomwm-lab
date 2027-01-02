@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts home1
+& ./controls.ps1 matrix
 "script exit: $LASTEXITCODE"
