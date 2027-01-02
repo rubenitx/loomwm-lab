@@ -1,2 +1,2 @@
-& ./updates.ps1 
+& ./updates-hover.ps1 
 "script exit: $LASTEXITCODE"
