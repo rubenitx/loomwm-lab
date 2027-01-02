@@ -1,2 +1,2 @@
-& ./controls.ps1 spaces,yours,strip,programs
+& ./screens.ps1 -Layouts workmiddle
 "script exit: $LASTEXITCODE"
