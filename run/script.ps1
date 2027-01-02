@@ -1,2 +1,2 @@
-& ./review-pages.ps1 
+& ./controls.ps1 yours
 "script exit: $LASTEXITCODE"
