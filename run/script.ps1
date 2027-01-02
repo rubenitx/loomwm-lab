@@ -1,2 +1,2 @@
-& ./screens.ps1 -Layouts work -Bin . -Out ../out
+& ./frozen.ps1 
 "script exit: $LASTEXITCODE"
