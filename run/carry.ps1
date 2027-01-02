@@ -24,14 +24,14 @@ Start-Loom "[look]`nappearance = `"dark`""
 "start: [$(Line 1)] [$(Line 2)]"; (State).lines | Where-Object { $_ -match '^monitor' } | Select-Object -First 2
 $start = Line 1
 # 1. Another place in its own workspace.
-$a = Icon C1; $b = Icon C3; Carry $a ($b.X + 20) $b.Y 24 12 250 place; Away; "now: [$(Line 1)]"; Check 'an icon changes place among its own' ((Line 1) -eq 'C2 C3 C1 C4')
+$a = Icon C1; $b = Icon C3; Carry $a ($b.X + 5) $b.Y 24 12 250 place; Away; "now: [$(Line 1)]"; Check 'an icon takes the place it is left on' ((Line 1) -eq 'C2 C3 C1 C4')
 $a = Icon C1; $b = Icon C2; Carry $a ($b.X - 12) $b.Y; Away; Check 'and goes back to the first place' ((Line 1) -eq $start)
 # 2. To another workspace: it goes, we stay, and what was there is seen meanwhile.
 $a = Icon C2; $n = Number 2; Carry $a ($n.X + 8) $n.Y 24 12 800 other; Away; "now: [$(Line 1)] [$(Line 2)]"
 Check 'left on another workspace the window goes there' ((Line 1) -eq 'C1 C3 C4' -and (Line 2) -match 'C2' -and (Line 2) -match 'C5')
 Check 'and we stay' (@((State).seats | Where-Object { $_.Shown }).Count -eq 3)
 # 3. To a new one, past the last.
-$a = Icon C3; $n = Number 2; Carry $a ($n.X + 90) $n.Y 30 12 250 new; Away; "now: [$(Line 1)] [$(Line 3)]"; Check 'past the last there is a new one' ((Line 3) -eq 'C3' -and (Line 1) -eq 'C1 C4')
+$a = Icon C3; $n = Number 2; Carry $a ($n.X + 60) $n.Y 30 12 250 new; Away; "now: [$(Line 1)] [$(Line 3)]"; Check 'past the last there is a new one' ((Line 3) -eq 'C3' -and (Line 1) -eq 'C1 C4')
 # 4. Far from the island it goes back; and a click is still a click.
 $a = Icon C4; Carry $a ($a.X + 60) 420 20 12 200 far; Away; Check 'let go of far away it goes back' ((Line 1) -eq 'C1 C4')
 $a = Icon C4; Click $a.X $a.Y; Start-Sleep -Milliseconds 700; Check 'a click goes to the window' ((Front) -eq 'C4'); Away
