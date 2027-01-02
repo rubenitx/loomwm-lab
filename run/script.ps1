@@ -1,2 +1,2 @@
-& ./monkey.ps1 -Seed 51 -Minutes 6 -Log
+& ./controls.ps1 clock,search,islands
 "script exit: $LASTEXITCODE"
