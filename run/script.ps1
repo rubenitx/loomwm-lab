@@ -1,2 +1,2 @@
-& ./alive.ps1 
+& ./together.ps1 -Part desk
 "script exit: $LASTEXITCODE"
