@@ -1,2 +1,2 @@
-& ./frozen.ps1 -Times 2
+& ./browsers.ps1 
 "script exit: $LASTEXITCODE"
