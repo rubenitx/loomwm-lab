@@ -1,2 +1,2 @@
-& ./controls.ps1 -Part about,timer,media,answers
+& ./controls.ps1 -Part about,timer
 "script exit: $LASTEXITCODE"

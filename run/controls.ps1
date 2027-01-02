@@ -826,6 +826,8 @@ while ($true) {
     Check "$re is there for the mouse and for Tab" (@($s.press | Where-Object Tap -match $re).Count -ge 1 -and @($s.tab | Where-Object Tap -match $re).Count -ge 1) (($s.tab | ForEach-Object Tap) -join ' ; ')
   }
   foreach ($how in 'mouse', 'keys') {
+    # Once a newer one is known the button is the one that takes it: it starts again from knowing nothing.
+    if ($how -eq 'keys') { Remove-Item "$env:LOCALAPPDATA\loomwm\update.txt"; Restart-Loom; Loom about 1500 }
     Set-Content "$rel\mode.txt" 'same'; $n = Asked
     $did = Like $how 'Tap\.LookNow'; Start-Sleep 2
     Check "look now by $how asks and is told it is the latest" ($did -and (Asked) -gt $n -and (Kept) -match 'version 0\.3\.0' -and -not (Tap-Like 'Tap\.Upgrade')) "$(Asked) $(Kept)"
@@ -870,7 +872,7 @@ if ($Part -contains 'timer') {
   Loom search 900; Type-In 'timer 5 s tea'; Shot 'timer-row'; Tap 0x0D; Start-Sleep -Seconds 7
   Shot 'timer-rings'
   $p = Find-Press 'Tap.Silence'
-  Check 'time is up and the island says it' ($p) ((State).press.Tap -join ' ; ')
+  Check 'time is up and the island says it' ([bool]$p) ((State).press.Tap -join ' ; ')
   if ($p) { Click $p.X $p.Y; Start-Sleep -Milliseconds 900 }
   Check 'a press folds it' (-not (Find-Press 'Tap.Silence') -and (Open-Now) -eq 'nothing') (Open-Now)
   "timer: $($script:good) ok, $($script:bad) failed so far"
