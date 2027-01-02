@@ -1,2 +1,2 @@
-& ./controls.ps1 yours
+& ./darkopen.ps1 
 "script exit: $LASTEXITCODE"
