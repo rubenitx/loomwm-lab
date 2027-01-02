@@ -1,2 +1,2 @@
-& ./past.ps1 
+& ./screens.ps1 -Layouts workmiddle
 "script exit: $LASTEXITCODE"
