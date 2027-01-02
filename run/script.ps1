@@ -1,2 +1,2 @@
-& ./media.ps1 
+& ./glimpse.ps1 
 "script exit: $LASTEXITCODE"
